@@ -1,0 +1,38 @@
+name: Derle ve test et
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ "data/**", "release/**" ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KS: ${{ secrets.KEYSTORE_BASE64 }}
+      KP: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: İmza anahtarını hazırla (varsa)
+        if: env.KS != ''
+        run: |
+          mkdir -p keystore
+          echo "$KS" | base64 -d > keystore/remens-release.jks
+          printf "storeFile=keystore/remens-release.jks\nstorePassword=%s\nkeyAlias=remens\nkeyPassword=%s\n" "$KP" "$KP" > keystore.properties
+      - name: Testler
+        run: ./gradlew :app:testDebugUnitTest
+      - name: Derle
+        run: ./gradlew assembleRelease assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReMeNS-apk
+          path: |
+            app/build/outputs/apk/**/*.apk
+            wear/build/outputs/apk/**/*.apk

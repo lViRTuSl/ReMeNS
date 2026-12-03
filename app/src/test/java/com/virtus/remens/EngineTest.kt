@@ -1,0 +1,132 @@
+package com.virtus.remens
+
+import com.virtus.remens.data.*
+import com.virtus.remens.domain.*
+import com.virtus.remens.importer.Importer
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.LocalDate
+
+class EngineTest {
+    private val today = LocalDate.of(2026, 12, 3)
+    private val starts = listOf("2026-06-10", "2026-07-09", "2026-08-07", "2026-09-05", "2026-10-04", "2026-11-02")
+
+    private fun base(): AppData {
+        val periods = starts.map { PeriodRecord(start = it, end = LocalDate.parse(it).plusDays(4).toString()) }
+        val logs = HashMap<String, DayLog>()
+        starts.forEach { s ->
+            val d = LocalDate.parse(s)
+            for (i in 0..1) logs[d.plusDays(i.toLong()).toString()] = DayLog(d.plusDays(i.toLong()).toString(), flow = 3, pain = 7, symptoms = setOf("Kramp"))
+            logs[d.minusDays(1).toString()] = DayLog(d.minusDays(1).toString(), symptoms = setOf("Baş ağrısı"), moods = setOf("Sinirli"))
+        }
+        return AppData(settings = Settings(onboarded = true), periods = periods, logs = logs)
+    }
+
+    @Test fun prediction() {
+        val info = CycleEngine.analyze(base(), today)
+        assertEquals(29.0, info.avgCycle, 0.5)
+        assertEquals(LocalDate.of(2026, 12, 1), info.nextStart)
+        assertEquals(2, info.lateDays)
+        assertEquals(5, info.avgPeriod)
+    }
+
+    @Test fun alertsAndInsights() {
+        val d = base(); val info = CycleEngine.analyze(d, today)
+        assertTrue(CycleEngine.alerts(d, info).any { it.key.startsWith("pain-") })
+        assertTrue(CycleEngine.insights(d, info).isNotEmpty())
+    }
+
+    @Test fun bbtOvulation() {
+        val d = base()
+        val logs = HashMap(d.logs)
+        for (i in 0..30) {
+            val day = LocalDate.of(2026, 11, 2).plusDays(i.toLong())
+            logs[day.toString()] = (logs[day.toString()] ?: DayLog(day.toString())).copy(bbt = if (i < 15) 36.4 else 36.8)
+        }
+        val d2 = d.copy(logs = logs)
+        val i2 = CycleEngine.analyze(d2, today)
+        assertEquals(LocalDate.of(2026, 11, 16), i2.ovulation)
+        val i3 = CycleEngine.analyze(d2, today.plusDays(1))
+        assertTrue(CycleEngine.alerts(d2, i3).any { it.key.startsWith("bbt18-") })
+    }
+
+    @Test fun emptyData() {
+        val e = CycleEngine.analyze(AppData(), today)
+        assertFalse(e.hasData); assertEquals(Phase.UNKNOWN, e.phase)
+    }
+
+    @Test fun schedules() {
+        val info = CycleEngine.analyze(base(), today)
+        val pill = Medication(name = "Hap", category = MedCategory.CONTRACEPTIVE, type = ScheduleType.PACK, times = listOf("21:00"), startDate = "2026-11-01")
+        assertEquals(21, (0 until 28).count { MedEngine.slots(pill, LocalDate.of(2026, 11, 1).plusDays(it.toLong()), info).isNotEmpty() })
+        val patch = pill.copy(packEvery = 7)
+        assertEquals(listOf(0, 7, 14), (0 until 28).filter { MedEngine.slots(patch, LocalDate.of(2026, 11, 1).plusDays(it.toLong()), info).isNotEmpty() })
+        val ab = Medication(name = "Amoksisilin", ingredient = "amoksisilin", type = ScheduleType.INTERVAL, intervalHours = 8, times = listOf("08:00"), startDate = "2026-12-01", courseDays = 7)
+        assertEquals(listOf("08:00", "16:00"), MedEngine.slots(ab, today, info))
+        assertTrue(MedEngine.slots(ab, LocalDate.of(2026, 12, 8), info).isEmpty())
+        val cyc = Medication(name = "Naproksen", type = ScheduleType.CYCLE_DAYS, cycleFrom = 1, cycleTo = 3, times = listOf("09:00"))
+        assertTrue(MedEngine.slots(cyc, LocalDate.of(2026, 11, 3), info).isNotEmpty())
+        assertTrue(MedEngine.slots(cyc, LocalDate.of(2026, 11, 10), info).isEmpty())
+    }
+
+    @Test fun interactions() {
+        val d = base().copy(meds = listOf(
+            Medication(name = "Doksisiklin", ingredient = "doksisiklin", category = MedCategory.ANTIBIOTIC, times = listOf("09:00"), courseDays = 10, startDate = LocalDate.now().toString()),
+            Medication(name = "Demir", ingredient = "demir", category = MedCategory.MINERAL, times = listOf("09:00")),
+            Medication(name = "Hap", ingredient = "etinilestradiol", category = MedCategory.CONTRACEPTIVE, times = listOf("21:00")),
+            Medication(name = "Rifampisin", ingredient = "rifampisin", category = MedCategory.ANTIBIOTIC, times = listOf("10:00"), courseDays = 5, startDate = LocalDate.now().toString()),
+            Medication(name = "İbuprofen", ingredient = "ibuprofen", type = ScheduleType.PRN),
+            Medication(name = "Naproksen", ingredient = "naproksen", type = ScheduleType.PRN),
+            Medication(name = "Parol", ingredient = "parasetamol", type = ScheduleType.PRN),
+            Medication(name = "Minoset", ingredient = "parasetamol", type = ScheduleType.PRN)
+        ), settings = Settings(onboarded = true, allergies = listOf("penisilin")))
+        val w = MedEngine.warnings(d)
+        assertTrue(w.any { it.title.contains("Doksisiklin + Demir") })
+        assertTrue(w.any { it.title.contains("Rifampisin") && it.level == 3 })
+        assertTrue(w.any { it.title == "Birden fazla NSAİİ" })
+        assertTrue(w.any { it.title.contains("parasetamol") })
+        assertTrue(MedEngine.warnings(d, Medication(name = "Augmentin", ingredient = "amoksisilin", category = MedCategory.ANTIBIOTIC)).any { it.title.startsWith("Alerji") })
+    }
+
+    @Test fun importer() {
+        val clue = """{"data":[{"date":"2026-01-05","type":"period"},{"date":"2026-01-06","type":"period"},{"date":"2026-02-03","type":"period"}]}"""
+        assertEquals(listOf("2026-01-05", "2026-02-03"), Importer.parse(clue).map { it.start })
+        val flo = """{"operationalData":{"periods":[{"period_start_date":"2025-12-01","period_end_date":"2025-12-05"}]}}"""
+        assertEquals("2025-12-05", Importer.parse(flo).single().end)
+        val csv = "başlangıç,bitiş\n01.03.2026,05.03.2026\n2026-03-30\n2026-03-31"
+        assertEquals(listOf("2026-03-01", "2026-03-30"), Importer.parse(csv).map { it.start })
+    }
+
+    @Test fun english() {
+        L.apply("en")
+        assertEquals("Menstrual phase", Phase.MENSTRUAL.label)
+        assertEquals("Period day 3", L.tf("Regl {0}. gün", 3))
+        assertEquals("Cramps", L.t("Kramp"))
+        L.apply("tr")
+        assertEquals("Regl dönemi", Phase.MENSTRUAL.label)
+    }
+}
+
+class DrugListTest {
+    @Test fun xlsxImportAndLookup() {
+        val dir = java.nio.file.Files.createTempDirectory("remens").toFile()
+        val ctx = object : android.content.ContextWrapper(null) { override fun getFilesDir() = dir }
+        val n = javaClass.classLoader!!.getResourceAsStream("titck_ornek.xlsx").use { DrugList.import(ctx, it, "titck_ornek.xlsx") }
+        assertEquals(3, n)
+        assertEquals("PAROL 500 MG 20 TABLET", DrugList.byBarcode(ctx, "08699536093093")!!.name)
+        val c = com.virtus.remens.scan.OnlineLookup.local(ctx, "8699536093093")!!
+        assertEquals("parasetamol", c.ingredient); assertEquals("500 MG", c.strength); assertEquals("Tablet", c.form)
+        assertEquals("amoksisilin", com.virtus.remens.scan.OnlineLookup.local(ctx, "8681308011060")!!.ingredient)
+        assertEquals(1, DrugList.search(ctx, "arveles").size)
+        // GS1 karekod içinden GTIN
+        assertEquals("8699536093093", com.virtus.remens.scan.Scan.gtin("010869953609309321ABC123\u001D17270131"))
+    }
+
+    @Test fun csvImport() {
+        val dir = java.nio.file.Files.createTempDirectory("remens").toFile()
+        val ctx = object : android.content.ContextWrapper(null) { override fun getFilesDir() = dir }
+        val csv = "Barkod;İlaç Adı;Etkin Madde;Firma\n8699000000017;MAJEZIK 100 MG 15 TABLET;FLURBIPROFEN;SANOVEL\n"
+        assertEquals(1, DrugList.import(ctx, csv.byteInputStream(), "x.csv"))
+        assertEquals("flurbiprofen", com.virtus.remens.scan.OnlineLookup.local(ctx, "8699000000017")!!.ingredient)
+    }
+}

@@ -1,0 +1,254 @@
+package com.virtus.remens.domain
+
+import com.virtus.remens.data.L.tf
+import com.virtus.remens.data.AppData
+import com.virtus.remens.data.DoseEvent
+import com.virtus.remens.data.DoseStatus
+import com.virtus.remens.data.Goal
+import com.virtus.remens.data.MedCategory
+import com.virtus.remens.data.Medication
+import com.virtus.remens.data.ScheduleType
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+
+data class DoseItem(val med: Medication, val slot: String, val event: DoseEvent?, val time: LocalTime?)
+data class MedWarning(val level: Int, val title: String, val text: String)
+
+object MedEngine {
+
+    fun t(s: String): LocalTime = try { LocalTime.parse(s) } catch (e: Exception) { LocalTime.of(9, 0) }
+
+    private fun startOf(m: Medication, fallback: LocalDate): LocalDate =
+        if (m.startDate.isBlank()) fallback else LocalDate.parse(m.startDate)
+
+    fun courseEnd(m: Medication): LocalDate? =
+        if (m.courseDays > 0 && m.startDate.isNotBlank()) LocalDate.parse(m.startDate).plusDays((m.courseDays - 1).toLong()) else null
+
+    fun isActiveOn(m: Medication, date: LocalDate): Boolean {
+        if (!m.active) return false
+        if (m.startDate.isNotBlank() && date.isBefore(LocalDate.parse(m.startDate))) return false
+        courseEnd(m)?.let { if (date.isAfter(it)) return false }
+        return true
+    }
+
+    /** Döngü günü (gelecek tarihler için ortalama döngüye göre yaklaşık). */
+    fun cycleDayOn(info: CycleInfo, date: LocalDate): Int? {
+        val ls = info.lastStart ?: return null
+        val raw = ChronoUnit.DAYS.between(ls, date).toInt() + 1
+        if (raw < 1) return null
+        val c = info.avgCycle.toInt().coerceAtLeast(18)
+        return if (raw > c && date.isAfter(info.today)) ((raw - 1) % c) + 1 else raw
+    }
+
+    fun slots(m: Medication, date: LocalDate, info: CycleInfo): List<String> {
+        if (!isActiveOn(m, date)) return emptyList()
+        val start = startOf(m, date)
+        val days = ChronoUnit.DAYS.between(start, date).toInt()
+        val times = m.times.ifEmpty { listOf("09:00") }.sorted()
+        return when (m.type) {
+            ScheduleType.DAILY -> times
+            ScheduleType.INTERVAL -> {
+                val first = t(times.first())
+                val step = m.intervalHours.coerceIn(1, 24)
+                val out = mutableListOf<String>()
+                var h = first.hour
+                while (h < 24) { out += "%02d:%02d".format(h, first.minute); h += step }
+                out
+            }
+            ScheduleType.WEEKLY -> if (date.dayOfWeek.value in m.weekdays) times else emptyList()
+            ScheduleType.CYCLE_DAYS -> {
+                val cd = cycleDayOn(info, date)
+                if (cd != null && cd in m.cycleFrom..m.cycleTo) times else emptyList()
+            }
+            ScheduleType.PACK -> {
+                val len = (m.packActive + m.packBreak).coerceAtLeast(1)
+                val inPack = days % len
+                if (days >= 0 && inPack < m.packActive && inPack % m.packEvery.coerceAtLeast(1) == 0) times else emptyList()
+            }
+            ScheduleType.EVERY_N_DAYS -> if (days >= 0 && days % m.everyNDays.coerceAtLeast(1) == 0) times.take(1) else emptyList()
+            ScheduleType.PRN -> emptyList()
+        }
+    }
+
+    fun event(d: AppData, medId: String, date: LocalDate, slot: String): DoseEvent? =
+        d.doses.lastOrNull { it.medId == medId && it.date == date.toString() && it.slot == slot }
+
+    fun plan(d: AppData, info: CycleInfo, date: LocalDate): List<DoseItem> =
+        d.meds.flatMap { m -> slots(m, date, info).map { s -> DoseItem(m, s, event(d, m.id, date, s), t(s)) } }
+            .sortedBy { it.slot }
+
+    fun prnToday(d: AppData, date: LocalDate): List<Pair<Medication, Int>> =
+        d.meds.filter { it.type == ScheduleType.PRN && isActiveOn(it, date) }.map { m ->
+            m to d.doses.count { it.medId == m.id && it.date == date.toString() && it.status == DoseStatus.TAKEN }
+        }
+
+    /** Bir sonraki hatırlatma zamanı (en fazla 40 gün ileri bakar). */
+    fun next(m: Medication, from: LocalDateTime, info: CycleInfo, d: AppData): Pair<LocalDateTime, String>? {
+        if (!m.remind || m.type == ScheduleType.PRN) return null
+        for (i in 0..40) {
+            val day = from.toLocalDate().plusDays(i.toLong())
+            for (s in slots(m, day, info)) {
+                val at = LocalDateTime.of(day, t(s))
+                if (at.isAfter(from) && event(d, m.id, day, s) == null) return at to s
+            }
+        }
+        return null
+    }
+
+    fun perDayCount(m: Medication, info: CycleInfo): Double {
+        val today = info.today
+        val n = (0 until 28).sumOf { slots(m, today.plusDays(it.toLong()), info).size }
+        return n / 28.0
+    }
+
+    fun stockDaysLeft(m: Medication, info: CycleInfo): Int? {
+        if (m.stock < 0 || m.type == ScheduleType.PRN) return null
+        val perDay = perDayCount(m, info) * m.perDose
+        if (perDay <= 0.0) return null
+        return (m.stock / perDay).toInt()
+    }
+
+    fun adherence(d: AppData, info: CycleInfo, days: Int): Int? {
+        var planned = 0; var taken = 0
+        val today = info.today
+        for (i in 1..days) {
+            val day = today.minusDays(i.toLong())
+            plan(d, info, day).forEach { p -> planned++; if (p.event?.status == DoseStatus.TAKEN) taken++ }
+        }
+        return if (planned == 0) null else taken * 100 / planned
+    }
+
+    /** Geçmiş saatte alınmamış dozlar (2 saatten fazla gecikmiş). */
+    fun missed(d: AppData, info: CycleInfo, now: LocalDateTime): List<DoseItem> =
+        plan(d, info, now.toLocalDate()).filter { it.event == null && it.time != null && LocalDateTime.of(now.toLocalDate(), it.time).plusHours(2).isBefore(now) }
+
+    // ---- Güvenlik / etkileşim kuralları ----
+    private val NSAID = listOf("ibuprofen", "naproksen", "deksketoprofen", "diklofenak", "flurbiprofen", "mefenamik", "asetilsalisilik", "etodolak", "meloksikam", "ketoprofen")
+    private val CHELATE_DRUG = listOf("doksisiklin", "tetrasiklin", "siprofloksasin", "levofloksasin", "moksifloksasin", "levotiroksin")
+    private val POLYVALENT = listOf("demir", "kalsiyum", "magnezyum", "çinko", "antasit")
+    private val INDUCERS = listOf("rifampisin", "karbamazepin", "fenitoin", "okskarbazepin", "sarı kantaron")
+    private val SSRI = listOf("sertralin", "essitalopram", "sitalopram", "fluoksetin", "paroksetin", "venlafaksin", "duloksetin")
+    private val ANTICOAG = listOf("varfarin", "apiksaban", "rivaroksaban")
+    private val PREG_AVOID = listOf("doksisiklin", "tetrasiklin", "izotretinoin", "letrozol", "varfarin", "valproik", "metotreksat", "a vitamini")
+    private val PENICILLIN = listOf("amoksisilin", "penisilin", "ampisilin")
+
+    private fun Medication.ing(): String = (ingredient.ifBlank { name }).lowercase()
+    private fun Medication.isAny(list: List<String>) = list.any { ing().contains(it) || name.lowercase().contains(it) }
+    private fun Medication.isContraceptive() = category == MedCategory.CONTRACEPTIVE
+
+    private val NOTE: String get() = com.virtus.remens.data.L.t(" Doktoruna veya eczacına danış.")
+
+    fun warnings(d: AppData, candidate: Medication? = null): List<MedWarning> {
+        val today = LocalDate.now()
+        val meds = (d.meds.filter { it.active && (candidate == null || it.id != candidate.id) } + listOfNotNull(candidate))
+            .filter { isActiveOn(it, today) || it == candidate }
+        val out = mutableListOf<MedWarning>()
+        val s = d.settings
+
+        // Aynı etken madde
+        meds.groupBy { it.ing() }.filter { it.value.size > 1 && it.key.isNotBlank() }.forEach { (k, v) ->
+            out += MedWarning(2, tf("Aynı etken madde: {0}", k), tf("{0} aynı etken maddeyi içeriyor; çift doz riski.", v.joinToString { it.name }) + NOTE)
+        }
+        // Birden fazla NSAİİ
+        val nsaids = meds.filter { it.isAny(NSAID) }.distinctBy { it.ing() }
+        if (nsaids.size > 1) out += MedWarning(2, com.virtus.remens.data.L.t("Birden fazla NSAİİ"), tf("{0} birlikte mide kanaması ve böbrek yan etkisi riskini artırır.", nsaids.joinToString { it.name }) + NOTE)
+        // Mineral ile emilim etkileşimi
+        val chel = meds.filter { it.isAny(CHELATE_DRUG) }
+        val poly = meds.filter { it.isAny(POLYVALENT) }
+        chel.forEach { a ->
+            poly.filter { it.id != a.id }.forEach { b ->
+                val sameTime = a.times.any { it in b.times }
+                val gap = if (a.ing().contains("levotiroksin")) com.virtus.remens.data.L.t("en az 4 saat") else com.virtus.remens.data.L.t("en az 2-4 saat")
+                out += MedWarning(if (sameTime) 2 else 1, "${a.name} + ${b.name}", tf("{0}, {1} emilimini azaltır. Aralarında {2} bırak.", b.name, a.name, gap) +
+                        (if (sameTime) com.virtus.remens.data.L.t(" Şu an aynı saate planlanmışlar.") else "") + NOTE)
+            }
+        }
+        val iron = meds.filter { it.ing().contains("demir") }
+        val calcium = meds.filter { it.ing().contains("kalsiyum") }
+        if (iron.isNotEmpty() && calcium.isNotEmpty() && iron.any { i -> calcium.any { c -> i.times.any { it in c.times } } })
+            out += MedWarning(1, com.virtus.remens.data.L.t("Demir + kalsiyum aynı saatte"), com.virtus.remens.data.L.t("Kalsiyum demir emilimini azaltır; en az 2 saat arayla al."))
+        // Doğum kontrol etkileşimleri
+        if (meds.any { it.isContraceptive() }) {
+            meds.filter { it.isAny(INDUCERS) }.forEach {
+                out += MedWarning(3, tf("Doğum kontrolü + {0}", it.name), tf("{0}, hormonal doğum kontrolünün etkinliğini azaltabilir; ek koruma gerekebilir.", it.name) + NOTE)
+            }
+            meds.filter { it.ing().contains("lamotrijin") }.forEach {
+                out += MedWarning(2, com.virtus.remens.data.L.t("Doğum kontrolü + lamotrijin"), com.virtus.remens.data.L.t("Hormonal doğum kontrolü lamotrijin kan düzeyini değiştirebilir.") + NOTE)
+            }
+        }
+        // Kanama riski
+        val bleed = meds.filter { it.isAny(ANTICOAG) }
+        if (bleed.isNotEmpty() && nsaids.isNotEmpty()) out += MedWarning(3, com.virtus.remens.data.L.t("Kanama riski"), tf("{0} ile NSAİİ birlikte ciddi kanama riski oluşturur.", bleed.first().name) + NOTE)
+        val ssri = meds.filter { it.isAny(SSRI) }
+        if (ssri.isNotEmpty() && nsaids.isNotEmpty()) out += MedWarning(2, com.virtus.remens.data.L.t("SSRI/SNRI + NSAİİ"), com.virtus.remens.data.L.t("Birlikte kullanım kanama (özellikle mide) riskini artırır.") + NOTE)
+        // İzotretinoin
+        meds.filter { it.ing().contains("izotretinoin") }.forEach { iso ->
+            out += MedWarning(2, com.virtus.remens.data.L.t("İzotretinoin kullanımı"), com.virtus.remens.data.L.t("Tedavi süresince ve sonrasında hekimin belirttiği süre boyunca etkili doğum kontrolü gerekir."))
+            if (meds.any { it.ing().contains("doksisiklin") || it.ing().contains("tetrasiklin") })
+                out += MedWarning(3, com.virtus.remens.data.L.t("İzotretinoin + tetrasiklin grubu"), com.virtus.remens.data.L.t("Bu iki ilaç birlikte kullanılmamalıdır (kafa içi basınç artışı riski).") + NOTE)
+        }
+        // Gebelik / emzirme
+        if (s.goal == Goal.PREGNANT || s.goal == Goal.TTC) {
+            meds.filter { it.isAny(PREG_AVOID) }.forEach {
+                out += MedWarning(3, tf("Gebelikte riskli: {0}", it.name), com.virtus.remens.data.L.t("Bu ilaç gebelikte riskli kabul edilir. Gebeysen veya gebelik planlıyorsan hekimine hemen bildir."))
+            }
+            if (s.goal == Goal.PREGNANT) nsaids.forEach {
+                out += MedWarning(2, tf("Gebelikte NSAİİ: {0}", it.name), com.virtus.remens.data.L.t("NSAİİ'ler özellikle 20. haftadan sonra önerilmez.") + NOTE)
+            }
+            if (s.goal == Goal.TTC && meds.none { it.ing().contains("folik") || it.category == MedCategory.PREGNANCY })
+                out += MedWarning(1, com.virtus.remens.data.L.t("Folik asit"), com.virtus.remens.data.L.t("Gebelik planlarken folik asit kullanımı önerilir; hekimine sor."))
+        }
+        if (s.goal == Goal.POSTPARTUM) meds.filter { it.category in setOf(MedCategory.ANTIBIOTIC, MedCategory.PSYCH, MedCategory.HORMONAL) }.forEach {
+            out += MedWarning(1, "Emzirirken: ${it.name}", com.virtus.remens.data.L.t("Emzirme döneminde kullanımı hekiminle teyit et."))
+        }
+        // Alerji
+        s.allergies.map { it.trim().lowercase() }.filter { it.isNotBlank() }.forEach { a ->
+            meds.filter { m -> m.ing().contains(a) || m.name.lowercase().contains(a) || (a.contains("penisilin") && m.isAny(PENICILLIN)) ||
+                    ((a.contains("nsaii") || a.contains("aspirin")) && m.isAny(NSAID)) }.forEach {
+                out += MedWarning(3, tf("Alerji uyarısı: {0}", it.name), tf("Alerji listende \"{0}\" var ve bu ilaç ile eşleşiyor. Kullanmadan önce hekimine danış.", a))
+            }
+        }
+        // Alkol ve metronidazol / parasetamol
+        val todayLog = d.logs[today.toString()]
+        if (todayLog?.alcohol == true) {
+            meds.filter { it.ing().contains("metronidazol") }.forEach { out += MedWarning(3, com.virtus.remens.data.L.t("Metronidazol + alkol"), com.virtus.remens.data.L.t("Metronidazol kullanırken ve bitiminden sonraki birkaç gün alkol alma.")) }
+            if (meds.any { it.ing().contains("parasetamol") }) out += MedWarning(1, com.virtus.remens.data.L.t("Parasetamol + alkol"), com.virtus.remens.data.L.t("Alkolle birlikte karaciğer yükü artar."))
+        }
+        // Hap + kusma/ishal
+        val pillTaken = d.doses.any { dz -> dz.date == today.toString() && dz.status == DoseStatus.TAKEN && d.meds.any { it.id == dz.medId && it.isContraceptive() } }
+        if (pillTaken && todayLog != null && ("Kusma" in todayLog.symptoms || "İshal" in todayLog.symptoms))
+            out += MedWarning(2, com.virtus.remens.data.L.t("Hap ve kusma/ishal"), com.virtus.remens.data.L.t("Hapı aldıktan sonraki 3-4 saat içinde kusma veya şiddetli ishal olduysa hap emilmemiş olabilir. Prospektüsteki \"unutulan hap\" talimatına uy.") + NOTE)
+        // Antibiyotik kuru
+        meds.filter { it.category == MedCategory.ANTIBIOTIC && it.courseDays == 0 }.forEach {
+            out += MedWarning(1, tf("Kur süresi girilmemiş: {0}", it.name), com.virtus.remens.data.L.t("Antibiyotiğin kaç gün kullanılacağını gir; kalan doz takibi ve bitiş hatırlatması yapılır."))
+        }
+        return out.distinctBy { it.title }.sortedByDescending { it.level }
+    }
+
+    /** Gerektiğinde (PRN) alınan dozdan önce kontrol. */
+    fun prnCheck(d: AppData, m: Medication, now: LocalDateTime): String? {
+        val today = now.toLocalDate().toString()
+        val takenToday = d.doses.filter { it.medId == m.id && it.date == today && it.status == DoseStatus.TAKEN }
+        if (m.maxPerDay > 0 && takenToday.size >= m.maxPerDay)
+            return tf("Bugün {0} doz aldın; belirlediğin günlük üst sınır {1}.", takenToday.size, m.maxPerDay)
+        val last = d.doses.filter { it.medId == m.id && it.status == DoseStatus.TAKEN }.maxOfOrNull { it.at }
+        if (m.minHoursBetween > 0 && last != null) {
+            val h = (System.currentTimeMillis() - last) / 3_600_000.0
+            if (h < m.minHoursBetween) return tf("Son dozdan bu yana {0} saat geçti; belirlediğin en kısa ara {1} saat.", "%.1f".format(h), m.minHoursBetween)
+        }
+        val ing = m.ingredient.lowercase()
+        if (ing.isNotBlank()) {
+            val sixH = System.currentTimeMillis() - 6 * 3_600_000L
+            val other = d.doses.filter { it.at > sixH && it.status == DoseStatus.TAKEN && it.medId != m.id }
+                .mapNotNull { e -> d.meds.firstOrNull { it.id == e.medId } }
+                .firstOrNull { it.ingredient.lowercase() == ing }
+            if (other != null) return tf("Son 6 saatte aynı etken maddeyi içeren {0} aldın. Çift doz riski.", other.name)
+        }
+        val nsaidRecent = d.doses.any { it.at > System.currentTimeMillis() - 6 * 3_600_000L && it.status == DoseStatus.TAKEN && it.medId != m.id &&
+                d.meds.firstOrNull { x -> x.id == it.medId }?.isAny(NSAID) == true }
+        if (m.isAny(NSAID) && nsaidRecent) return com.virtus.remens.data.L.t("Son 6 saatte başka bir NSAİİ aldın. Birlikte kullanım önerilmez.")
+        return null
+    }
+}

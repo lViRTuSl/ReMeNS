@@ -1,0 +1,72 @@
+package com.virtus.remens.notify
+
+import com.virtus.remens.data.L.t
+import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.virtus.remens.R
+import com.virtus.remens.data.Repo
+import com.virtus.remens.ui.MainActivity
+
+object Notifier {
+    const val CH_MEDS = "meds"
+    const val CH_CYCLE = "cycle"
+    const val CH_HEALTH = "health"
+    const val CH_ALERT = "alerts"
+
+    fun createChannels(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)!!
+        nm.createNotificationChannel(NotificationChannel(CH_MEDS, t("İlaç ve takviye"), NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_CYCLE, t("Döngü hatırlatmaları"), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH_HEALTH, t("Su, hareket, uyku"), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH_ALERT, t("Önemli sağlık uyarıları"), NotificationManager.IMPORTANCE_HIGH))
+    }
+
+    fun openApp(ctx: Context, tab: Int = 0): PendingIntent {
+        val i = Intent(ctx, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("tab", tab)
+        }
+        return PendingIntent.getActivity(ctx, tab, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun show(
+        ctx: Context, id: Int, channel: String, rawTitle: String, text: String,
+        actions: List<NotificationCompat.Action> = emptyList(), tab: Int = 0, pid: String = Repo.activeId
+    ) {
+        val nmc = NotificationManagerCompat.from(ctx)
+        if (!nmc.areNotificationsEnabled()) return
+        val discreet = Repo.dataOf(pid).settings.discreet
+        val multi = Repo.profiles.value.list.size > 1
+        val title = if (multi) "${Repo.nameOf(pid)} · ${rawTitle}" else rawTitle
+        val b = NotificationCompat.Builder(ctx, channel)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setColor(0xFFD6336C.toInt())
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(openApp(ctx, tab))
+            .setPriority(if (channel == CH_MEDS || channel == CH_ALERT) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+        actions.forEach { b.addAction(it) }
+        if (discreet) {
+            b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            b.setPublicVersion(
+                NotificationCompat.Builder(ctx, channel)
+                    .setSmallIcon(R.drawable.ic_stat)
+                    .setContentTitle(t("ReMeNS"))
+                    .setContentText(t("Bir hatırlatman var"))
+                    .build()
+            )
+        }
+        try { nmc.notify(id, b.build()) } catch (_: SecurityException) { }
+    }
+
+    fun cancel(ctx: Context, id: Int) = NotificationManagerCompat.from(ctx).cancel(id)
+}

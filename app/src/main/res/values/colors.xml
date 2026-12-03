@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="rose">#D6336C</color>
+    <color name="rose_dark">#A61E4D</color>
+    <color name="teal">#2B9A8F</color>
+    <color name="white">#FFFFFF</color>
+    <color name="disguise_bg">#5C6BC0</color>
+    <color name="widget_bg">#F2FFFFFF</color>
+    <color name="widget_text">#2B2B2B</color>
+</resources>

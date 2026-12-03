@@ -1,0 +1,60 @@
+# ReMeNS
+
+**İndir:** [ReMeNS.apk (son sürüm)](release/ReMeNS.apk)
+
+Android regl/döngü takibi, ilaç ve takviye hatırlatıcısı, sağlık takibi. Kotlin + Jetpack Compose, minSdk 26, targetSdk 35. Yapımcı: ViRTuS.
+
+## Derleme
+- Android Studio (Meerkat veya üstü) ile `ReMeNS` klasörünü aç; `app` (telefon) ve `wear` (saat) modülleri var.
+- Komut satırı: `./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk` ve `wear/build/outputs/apk/release/wear-release.apk`
+- Testler: `./gradlew :app:testDebugUnitTest`
+- Gereksinim: JDK 17, Android SDK platform 36 (compileSdk 36, targetSdk 35, minSdk 26; saat minSdk 30).
+
+## İmza anahtarı
+Sürüm APK'ları `keystore/remens-release.jks` ile imzalanır; şifreler `keystore.properties` dosyasındadır. Bu iki dosya **GitHub'a yüklenmez** (`.gitignore`). Kaybedilirse aynı uygulamanın güncellemesi yayınlanamaz; güvenli bir yerde yedekle. GitHub Actions'ta imzalı derleme için depo sırlarına `KEYSTORE_BASE64` (jks dosyasının base64 hali) ve `KEYSTORE_PASSWORD` ekle; yoksa iş akışı imzasız derler.
+
+## Yapı
+- `data/` modeller, şifreli depolama (Android Keystore AES-256-GCM), ilaç listesi (~100 kayıt)
+- `domain/CycleEngine` tahmin, ovulasyon (takvim, LH, bazal ateş 3-üzeri-6), semptom tahmini, anormallik uyarıları, kişisel kalıplar
+- `domain/MedEngine` doz planları (günlük, N saatte bir, haftalık, döngü günü, paket, N günde bir, gerektiğinde), stok, uyum, etkileşim ve güvenlik uyarıları
+- `notify/` tam zamanlı alarmlar, bildirim eylemleri (Aldım, Ertele, Atla, +su), açılışta yeniden kurulum, günlük ve haftalık akıllı kontroller
+- `ui/` Bugün, Takvim, Günlük kayıt, İlaçlar, Analiz, Ben (ayarlar, acil kart, randevular, tahliller, yedek, PDF rapor)
+- `widget/` ana ekran widget'ı, `report/` doktor için PDF raporu
+- `health/` Health Connect, `wear/` saat köprüsü, `scan/` barkod ve metin tanıma, `assistant/`, `importer/`, `edu/`
+
+## 2.3
+- 5 tema (Gül, Gün batımı, Okyanus, Lavanta, Gece/koyu) + Sistem; Ben > Görünüm ve ilk kurulumda seçilir. Renkli degrade ana ekran, yuvarlak modern kartlar.
+- TİTCK "Ruhsatlı Beşeri Tıbbi Ürünler Listesi" uygulama tarafından otomatik indirilir (30 günde bir). Ulaşılamazsa GitHub'daki `data/ilac_listesi.tsv` kullanılır; bu dosyayı `.github/workflows/ilac-listesi.yml` her hafta günceller.
+- GitHub'dan otomatik güncelleme: uygulama `release/update.json` dosyasını kontrol eder, yeni sürümde `release/ReMeNS.apk`'yı indirip kurulum ekranını açar.
+
+### Yeni sürüm yayımlama
+1. `app/build.gradle.kts` içinde `versionCode` ve `versionName`'i artır.
+2. `./gradlew :app:assembleRelease` ile imzalı APK'yı derle (aynı imza anahtarıyla).
+3. APK'yı `release/ReMeNS.apk` olarak kopyala, `release/update.json` içindeki `versionCode`, `versionName` ve notları güncelle, gönder (push).
+
+## 2.2
+- Hibrit karekod/barkod ile ilaç bulma: cihazdaki TİTCK ilaç listesi (Excel/CSV, Ben > İlaç listesi) + Gemini ile Google Arama (kullanıcının API anahtarı) + "Web'de ara". Sonuçlar kullanıcıya seçenek olarak sunulur.
+- Sade ilaç ekleme: ad, doz, günde kaç kez, kaç gün; diğer ayarlar "Gelişmiş" altında.
+- Wear OS saat uygulaması şimdilik durduruldu (`wear` modülü derlemeye dahil değil; `settings.gradle.kts` içinde yeniden açılabilir).
+- Not: ilacrehberi.com gibi siteler robots.txt ile otomatik erişimi yasakladığı için doğrudan kazıma yapılmaz.
+
+## 2.1
+- Uygulama içi kullanma kılavuzu (Ben > Kullanma kılavuzu, Bugün > Yardım)
+
+## 2.0 ile gelenler
+- Çoklu profil (ayrı şifreli dosyalar, tüm profillerin hatırlatmaları çalışır)
+- Health Connect: adım, uyku, kilo, nabız okuma; regl kayıtları iki yönlü
+- Wear OS saat uygulaması (`wear` modülü): bugünkü dozlar, su, döngü özeti; saatten "Aldım" ve "+su"
+- Barkod (Google kod tarayıcı, ilaç karekodundan GTIN) ve kutu fotoğrafından cihaz içi metin tanıma ile ilaç ekleme
+- Asistan: cihaz içi kural tabanlı yanıtlar + isteğe bağlı Gemini (kullanıcının kendi API anahtarıyla, anonim özet)
+- Otomatik haftalık şifreli yedek (seçilen dosyaya; Google Drive dahil)
+- Clue / Flo JSON ve CSV'den regl geçmişi içe aktarma
+- Partner/aile ile seçmeli özet paylaşımı (sunucusuz)
+- 15 yazılık bilgi kütüphanesi (TR/EN)
+- İngilizce dil (sistem / Türkçe / English)
+
+## Dil desteği
+Türkçe metinler anahtardır; `L.t("...")` / `L.tf("... {0}", x)` İngilizce seçiliyse `data/En.kt` sözlüğünden çevirir. Yeni metin eklerken `En.kt`'ye karşılığını ekle.
+
+## Önemli
+İlaç etkileşim kuralları yaygın bilinen örneklerdir, tam bir veritabanı değildir. Yayından önce bir eczacı veya hekim tarafından gözden geçirilmeli ve lisanslı bir etkileşim veritabanı ile genişletilmelidir. Uygulama tıbbi cihaz değildir, doğum kontrol yöntemi olarak sunulmamalıdır.

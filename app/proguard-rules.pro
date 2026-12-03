@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class com.virtus.remens.**$$serializer { *; }
+-keepclassmembers class com.virtus.remens.** { *** Companion; }
+-keepclasseswithmembers class com.virtus.remens.** { kotlinx.serialization.KSerializer serializer(...); }

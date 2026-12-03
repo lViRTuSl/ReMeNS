@@ -1,0 +1,17 @@
+# Derleme çıktıları
+build/
+.gradle/
+.kotlin/
+*.apk
+!release/ReMeNS.apk
+*.aab
+# Yerel ayarlar
+local.properties
+.idea/
+*.iml
+.DS_Store
+# İMZA ANAHTARI - ASLA YÜKLEME
+keystore/
+keystore.properties
+*.jks
+*.keystore

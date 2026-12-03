@@ -48,7 +48,9 @@ class AlarmReceiver : BroadcastReceiver() {
                             action(ctx, t("Aldım"), ActionReceiver.TAKE, pid, medId, slot, nid, 1),
                             action(ctx, tf("{0} dk ertele", s.snoozeMin), ActionReceiver.SNOOZE, pid, medId, slot, nid, 2),
                             action(ctx, t("Atla"), ActionReceiver.SKIP, pid, medId, slot, nid, 3)
-                        ), tab = 2, pid = pid
+                        ), tab = 2, pid = pid,
+                        picture = com.virtus.remens.data.MedPhoto.load(ctx, medId),
+                        extras = mapOf("dose_pid" to pid, "dose_med" to medId, "dose_slot" to slot)
                     )
                 }
             }

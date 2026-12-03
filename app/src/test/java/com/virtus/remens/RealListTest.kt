@@ -20,6 +20,10 @@ class RealListTest {
         println("${c.name} | ${c.ingredient} | ${c.strength} | ${c.form} | ${c.category}")
         assertEquals("parasetamol", c.ingredient)
         assertEquals(MedCategory.PAIN, c.category)
+        val fromBox = OnlineLookup.fromText(ctx, "ATABAY\nParol\n500 mg\n20 tablet\nSKT 05/2028")
+        println("kutu: " + fromBox.map { it.name })
+        assertTrue(fromBox.first().name.startsWith("PAROL 500"))
+        assertEquals("parasetamol", fromBox.first().ingredient)
         val aug = DrugList.search(ctx, "AUGMENTIN").first()
         assertEquals(MedCategory.ANTIBIOTIC, OnlineLookup.local(ctx, aug.barcode)!!.category)
     }

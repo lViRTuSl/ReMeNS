@@ -93,7 +93,13 @@ object Actions {
         d.copy(meds = if (exists) d.meds.map { if (it.id == m.id) m else it } else d.meds + m)
     }
 
-    fun deleteMed(id: String, pid: String = Repo.activeId) = Repo.updateOf(pid) { d -> d.copy(meds = d.meds.filterNot { it.id == id }, doses = d.doses.filterNot { it.medId == id }) }
+    fun deleteMed(id: String, pid: String = Repo.activeId) {
+        // İlacın fotoğrafı da kalıcı olarak silinir
+        com.virtus.remens.data.MedPhoto.delete(Repo.appContext, id)
+        deleteMedData(id, pid)
+    }
+
+    private fun deleteMedData(id: String, pid: String) = Repo.updateOf(pid) { d -> d.copy(meds = d.meds.filterNot { it.id == id }, doses = d.doses.filterNot { it.medId == id }) }
 
     fun addWater(ml: Int, pid: String = Repo.activeId) = Repo.updateOf(pid) { d ->
         val today = LocalDate.now()

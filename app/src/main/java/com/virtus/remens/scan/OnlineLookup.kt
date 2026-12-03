@@ -76,10 +76,13 @@ object OnlineLookup {
     fun geminiAvailable(): Boolean = Repo.data.value.settings.let { it.aiKey.isNotBlank() }
 
     /** Gemini'ye Google Arama ile barkodu sordurur (IO iş parçacığında çağır). */
-    fun gemini(barcode: String): DrugCandidate? {
+    fun gemini(barcode: String): DrugCandidate? =
+        geminiQuery("Türkiye'de satılan ve barkodu (GTIN) $barcode olan ilaç/takviye ürününü web'de ara. ")
+
+    private fun geminiQuery(task: String): DrugCandidate? {
         val s = Repo.data.value.settings
         if (s.aiKey.isBlank()) return null
-        val prompt = "Türkiye'de satılan ve barkodu (GTIN) $barcode olan ilaç/takviye ürününü web'de ara. " +
+        val prompt = task +
             "Yalnızca şu JSON'u döndür, başka metin yazma: " +
             "{\"name\":\"ticari ad ve ambalaj\",\"ingredient\":\"etken madde (küçük harf, Türkçe)\",\"strength\":\"ör. 500 mg\",\"form\":\"Tablet/Kapsül/Şurup/...\",\"found\":true}. " +
             "Emin değilsen {\"found\":false} döndür. Tahmin uydurma."
@@ -105,6 +108,37 @@ object OnlineLookup {
         return DrugCandidate("İnternet (Gemini)", f("name"), f("ingredient").ifBlank { ing }.lowercase(), f("strength"), f("form"), cat,
             "Yapay zekâ web sonucudur; kutuyla karşılaştırarak doğrula.")
     }
+
+    /** Kutu metnindeki ilaç adını cihazdaki TİTCK listesinde bulmaya çalışır. */
+    fun fromText(ctx: Context, text: String): List<DrugCandidate> {
+        val words = Regex("[A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ0-9-]{3,}").findAll(text.uppercase(java.util.Locale.forLanguageTag("tr-TR"))).map { it.value }
+            .filter { it !in setOf("TABLET", "KAPSUL", "KAPSÜL", "FILM", "KAPLI", "ŞURUP", "SURUP", "ORAL", "ADET", "FTB", "EFERVESAN", "LOT", "SERI", "EXP", "TARIHI", "KULLANMA") }
+            .distinct().take(12).toList()
+        val strength = strengthOf(text).uppercase().replace(",", ".")
+        val up = text.uppercase(java.util.Locale.forLanguageTag("tr-TR"))
+        val num = Regex("(\\d+)\\s*(TABLET|KAPS|ADET|FTB|DRAJE|SASE|SAŞE)").find(up)?.groupValues?.get(1)
+        for (w in words) {
+            val hits = DrugList.search(ctx, w, 400)
+            if (hits.isEmpty()) continue
+            fun score(n: String): Double {
+                var sc = 0.0
+                if (n.startsWith("$w ") || n == w) sc += 4
+                if (strength.isNotBlank() && n.replace(",", ".").contains(strength)) sc += 3
+                if (formOf(n).isNotBlank() && up.contains(formOf(n).uppercase(java.util.Locale.forLanguageTag("tr-TR")))) sc += 1
+                if (num != null && Regex("\\b$num\\s*(TABLET|KAPS|ADET|FTB|DRAJE|SASE|SAŞE)").containsMatchIn(n)) sc += 1
+                return sc - n.length / 200.0
+            }
+            return hits.sortedByDescending { score(it.name) }.take(4).map { d ->
+                val (ing, cat) = enrich(d.name)
+                DrugCandidate("TİTCK listesi", d.name, d.ingredient.ifBlank { ing }.lowercase(), strengthOf(d.name), formOf(d.name), DrugList.categoryOf(d.atc) ?: cat, d.company)
+            }
+        }
+        return emptyList()
+    }
+
+    /** Barkod bulunamadıysa kutu metniyle Gemini + Google Arama (IO iş parçacığında). */
+    fun geminiText(ocrText: String): DrugCandidate? = geminiQuery(
+        "Aşağıda bir ilaç/takviye kutusunun fotoğrafından okunan metin var. Türkiye'de satılan ürünü web'de ara ve belirle.\n---\n${ocrText.take(1500)}\n---\n")
 
     fun openWebSearch(ctx: Context, barcode: String) {
         val q = URLEncoder.encode("$barcode ilaç", "UTF-8")

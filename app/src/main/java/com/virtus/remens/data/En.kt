@@ -12,6 +12,12 @@ object En {
         p6(this)
     }
     private fun p0(m: HashMap<String, String>) {
+        m["Fotoğraf inceleniyor: barkod ve ilaç adı aranıyor…"] = "Analysing photo: looking for barcode and medicine name…"
+        m["Form otomatik dolduruldu ({0}). Kontrol et, gerekirse aşağıdan başka sonucu seç."] = "Form filled automatically ({0}). Check it and pick another result below if needed."
+        m["Hatırlatma geldiğinde bu fotoğraf gösterilir."] = "This photo is shown when the reminder appears."
+        m["Fotoğraf çek"] = "Take photo"
+        m["Değiştir"] = "Change"
+        m["Fotoğrafı kaldır"] = "Remove photo"
         m["İlaçlarım"] = "My meds"
         m["Bugünkü dozlar"] = "Today's doses"
         m["Son 7 gün uyum: %{0}"] = "Last 7 days adherence: {0}%"
@@ -694,7 +700,7 @@ object En {
         m["Rapor oluşturulamadı"] = "Could not create report"
         m["Son {0} ay"] = "Last {0} months"
         m["Hakkında"] = "About"
-        m["ReMeNS 2.4 · ViRTuS"] = "ReMeNS 1.0 · ViRTuS"
+        m["ReMeNS 2.5 · ViRTuS"] = "ReMeNS 1.0 · ViRTuS"
         m["KVKK: Sağlık verilerin özel nitelikli kişisel veridir. ReMeNS verileri yalnızca cihazında, şifreli olarak saklar; sunucuya göndermez, reklam veya analiz SDK'sı içermez. Verilerini istediğin an yedekleyebilir veya kalıcı olarak silebilirsin."] = "Privacy: health data is sensitive personal data. ReMeNS stores data only on your device, encrypted; it does not send it to a server and contains no ad or analytics SDKs. You can back up or permanently delete your data at any time."
         m["Acil durumda 112'yi ara."] = "In an emergency call 112."
         m["PIN belirle"] = "Set PIN"

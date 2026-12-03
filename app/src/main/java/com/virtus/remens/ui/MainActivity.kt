@@ -66,6 +66,13 @@ class Nav(val push: (Route) -> Unit, val pop: () -> Unit)
 class MainActivity : FragmentActivity() {
     private val locked = mutableStateOf(false)
     private val startTab = mutableIntStateOf(0)
+    private val doseReq = mutableStateOf<DoseRequest?>(null)
+
+    private fun readDose(i: Intent?) {
+        val med = i?.getStringExtra("dose_med") ?: return
+        doseReq.value = DoseRequest(i.getStringExtra("dose_pid") ?: Repo.activeId, med, i.getStringExtra("dose_slot") ?: "")
+        com.virtus.remens.notify.Notifier.cancel(this, com.virtus.remens.notify.Scheduler.offset(doseReq.value!!.pid) + com.virtus.remens.notify.Scheduler.medCode(med))
+    }
     private var stoppedAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,6 +80,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         locked.value = Repo.data.value.settings.pinHash.isNotEmpty()
         startTab.intValue = intent.getIntExtra("tab", 0)
+        readDose(intent)
         setContent {
             val data by Repo.data.collectAsStateWithLifecycle()
             val dark = THEMES.firstOrNull { it.id == data.settings.theme }?.dark ?: androidx.compose.foundation.isSystemInDarkTheme()
@@ -88,7 +96,10 @@ class MainActivity : FragmentActivity() {
                     when {
                         locked.value && data.settings.pinHash.isNotEmpty() -> LockScreen(data) { locked.value = false }
                         !data.settings.onboarded -> Onboarding()
-                        else -> AppRoot(data, startTab.intValue)
+                        else -> {
+                            AppRoot(data, startTab.intValue)
+                            doseReq.value?.let { DoseAlert(it) { doseReq.value = null } }
+                        }
                     }
                 }
             }
@@ -98,6 +109,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         startTab.intValue = intent.getIntExtra("tab", startTab.intValue)
+        readDose(intent)
     }
 
     override fun onStop() {

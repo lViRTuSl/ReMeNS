@@ -19,6 +19,7 @@ import java.util.concurrent.Executors
  */
 object Repo {
     private lateinit var ctx: Context
+    val appContext: Context get() = ctx
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _data = MutableStateFlow(AppData())
     val data: StateFlow<AppData> = _data
@@ -126,6 +127,7 @@ object Repo {
     fun deleteProfile(id: String) {
         if (id == "main") return
         if (id == activeId) switchTo("main")
+        dataOf(id).meds.forEach { MedPhoto.delete(ctx, it.id) }
         _profiles.update { p -> p.copy(list = p.list.filterNot { it.id == id }) }
         synchronized(cache) { cache.remove(id) }
         io.execute { fileOf(id).delete(); saveIndex(); Scheduler.rescheduleAll(ctx) }

@@ -3,6 +3,8 @@ package com.virtus.remens.ui
 import com.virtus.remens.data.L.t
 import com.virtus.remens.data.L.tf
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +81,15 @@ fun medStyle(c: MedCategory): Pair<String, androidx.compose.ui.graphics.Color> =
     MedCategory.CHRONIC -> "❤️" to androidx.compose.ui.graphics.Color(0xFFC92A2A)
     MedCategory.PSYCH -> "🧠" to androidx.compose.ui.graphics.Color(0xFF7048E8)
     MedCategory.OTHER -> "💊" to androidx.compose.ui.graphics.Color(0xFF868E96)
+}
+
+@Composable
+fun MedIcon(medId: String, emoji: String, size: androidx.compose.ui.unit.Dp = 44.dp) {
+    val ctx = LocalContext.current
+    val bmp = remember(medId) { if (com.virtus.remens.data.MedPhoto.has(ctx, medId)) com.virtus.remens.data.MedPhoto.load(ctx, medId) else null }
+    if (bmp != null) androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.size(size).clip(MaterialTheme.shapes.small),
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    else Text(emoji, style = MaterialTheme.typography.titleLarge)
 }
 
 @Composable
@@ -177,7 +188,7 @@ fun MedsScreen(data: AppData, nav: Nav, modifier: Modifier) {
                                         onClick = { Actions.setDose(p.med.id, today, p.slot, if (st == DoseStatus.TAKEN) null else DoseStatus.TAKEN) }) {
                                         val fg = if (st == DoseStatus.TAKEN) white else MaterialTheme.colorScheme.onSurface
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(emoji, style = MaterialTheme.typography.titleLarge)
+                                            MedIcon(p.med.id, emoji)
                                             Spacer(Modifier.weight(1f))
                                             Text(p.slot, style = MaterialTheme.typography.titleLarge, color = if (st == DoseStatus.TAKEN) white else c)
                                         }
@@ -226,7 +237,7 @@ fun MedsScreen(data: AppData, nav: Nav, modifier: Modifier) {
                                     val (emoji, col) = medStyle(m.category)
                                     Tile(if (m.active) col else androidx.compose.ui.graphics.Color(0xFF868E96), Modifier.weight(1f), onClick = { nav.push(Route.MedEdit(m.id)) }) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(emoji, style = MaterialTheme.typography.headlineSmall)
+                                            MedIcon(m.id, emoji, 52.dp)
                                             Spacer(Modifier.weight(1f))
                                             if (!m.active) Text(t("Pasif"), style = MaterialTheme.typography.labelMedium)
                                         }
@@ -315,28 +326,65 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
     var ocr by remember { mutableStateOf<Scan.OcrResult?>(null) }
     var ocrBusy by remember { mutableStateOf(false) }
 
-    fun apply(c: com.virtus.remens.scan.DrugCandidate) {
+    var autoFilled by remember { mutableStateOf("") }
+    fun apply(c: com.virtus.remens.scan.DrugCandidate, keepList: Boolean = false) {
         m = m.copy(name = c.name, ingredient = c.ingredient.ifBlank { m.ingredient }, strength = c.strength.ifBlank { m.strength },
             form = c.form.ifBlank { m.form }, category = c.category ?: m.category)
-        lookupCode = null; candidates = emptyList()
+        if (keepList) autoFilled = c.source else { lookupCode = null; candidates = emptyList(); autoFilled = "" }
     }
-    fun lookup(code: String) {
+    /** Barkoddan arama; auto=true ise en iyi sonuç forma otomatik doldurulur. */
+    fun lookup(code: String, auto: Boolean = false) {
         lookupCode = code
         m = m.copy(barcode = code)
         candidates = listOfNotNull(com.virtus.remens.scan.OnlineLookup.local(ctx, code))
+        if (auto) candidates.firstOrNull()?.let { apply(it, keepList = true) }
         if (com.virtus.remens.scan.OnlineLookup.geminiAvailable()) {
             geminiBusy = true
             scope.launch {
                 val g = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.virtus.remens.scan.OnlineLookup.gemini(code) }.getOrNull() }
-                if (g != null) candidates = candidates + g
+                if (g != null) { candidates = candidates + g; if (auto && autoFilled.isEmpty()) apply(g, keepList = true) }
                 geminiBusy = false
             }
         }
     }
     androidx.compose.runtime.LaunchedEffect(newBarcode) { if (newBarcode != null) lookup(newBarcode) }
-    val photo = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
-        if (bmp != null) { ocrBusy = true; Scan.recognize(bmp) { r -> ocr = r; ocrBusy = false
-            if (r != null) m = m.copy(strength = m.strength.ifBlank { r.strength }, expiry = m.expiry.ifBlank { r.expiry }) } }
+    // Kutu fotoğrafı: kaydedilene kadar bellekte; kayıtta şifreli olarak saklanır
+    var photoBmp by remember(id) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var photoRemoved by remember(id) { mutableStateOf(false) }
+    val existingPhoto = remember(id) { editId?.let { com.virtus.remens.data.MedPhoto.load(ctx, it) } }
+    val camFile = remember { java.io.File(java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }, "box.jpg") }
+    val camUri = remember { androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", camFile) }
+    fun handlePhoto(full: android.graphics.Bitmap) {
+        ocrBusy = true
+        Scan.analyzePhoto(com.virtus.remens.data.MedPhoto.scale(full, 2000)) { r ->
+            ocrBusy = false; ocr = r
+            photoBmp = r?.cropped ?: full; photoRemoved = false
+            if (r == null) return@analyzePhoto
+            m = m.copy(strength = m.strength.ifBlank { r.strength }, expiry = m.expiry.ifBlank { r.expiry })
+            val code = r.barcode
+            if (code != null) { lookup(code, auto = true); return@analyzePhoto }
+            val local = com.virtus.remens.scan.OnlineLookup.fromText(ctx, r.text)
+            if (local.isNotEmpty()) { lookupCode = "📷"; candidates = local; apply(local.first(), keepList = true) }
+            else if (com.virtus.remens.scan.OnlineLookup.geminiAvailable() && r.text.isNotBlank()) {
+                lookupCode = "📷"; candidates = emptyList(); geminiBusy = true
+                scope.launch {
+                    val g = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.virtus.remens.scan.OnlineLookup.geminiText(r.text) }.getOrNull() }
+                    geminiBusy = false
+                    if (g != null) { candidates = listOf(g); apply(g, keepList = true) }
+                }
+            } else r.matches.firstOrNull()?.let { mi -> m = m.copy(name = mi.name, ingredient = mi.ingredient, category = mi.category, form = mi.form); autoFilled = "ReMeNS listesi" }
+        }
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) {
+            val raw = android.graphics.BitmapFactory.decodeFile(camFile.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })
+            if (raw != null) {
+                val rot = runCatching { android.media.ExifInterface(camFile.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)
+                val deg = when (rot) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
+                val fixed = if (deg == 0f) raw else android.graphics.Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, android.graphics.Matrix().apply { postRotate(deg) }, true)
+                handlePhoto(fixed)
+            }
+        }
     }
     val warnings = remember(m, data) { MedEngine.warnings(data, m).filter { w -> m.name.isNotBlank() && (w.text.contains(m.name) || w.title.contains(m.name)) } }
     val info = MedDb.infoFor(m)
@@ -346,7 +394,10 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
     Scaffold(topBar = {
         BackBar(if (editId == null) t("İlaç / takviye ekle") else t("Düzenle"), nav.pop) {
             TextButton(enabled = valid, onClick = {
-                Actions.saveMed(m.copy(stock = stockText.toIntOrNull() ?: -1, startDate = m.startDate.ifBlank { LocalDate.now().toString() })); nav.pop()
+                Actions.saveMed(m.copy(stock = stockText.toIntOrNull() ?: -1, startDate = m.startDate.ifBlank { LocalDate.now().toString() }))
+                photoBmp?.let { b -> Thread { com.virtus.remens.data.MedPhoto.save(ctx.applicationContext, m.id, b) }.start() }
+                if (photoRemoved && photoBmp == null) com.virtus.remens.data.MedPhoto.delete(ctx, m.id)
+                nav.pop()
             }) { Text(t("Kaydet")) }
         }
     }) { pad ->
@@ -354,7 +405,7 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
             if (editId == null) Section(t("Hızlı ekle")) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { Scan.barcode(ctx) { c -> if (c != null) lookup(c) } }) { Text(t("Karekod / barkod okut")) }
-                    OutlinedButton(onClick = { photo.launch(null) }) { Text(t("Kutu fotoğrafı")) }
+                    OutlinedButton(onClick = { camera.launch(camUri) }) { Text(t("Kutu fotoğrafı")) }
                 }
                 if (DrugList.count(ctx) == 0) Text(t("İpucu: Ben > İlaç listesi bölümünden TİTCK listesini yüklersen karekod internetsiz tanınır."), style = MaterialTheme.typography.bodySmall)
                 lookupCode?.let { code ->
@@ -380,14 +431,23 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
                     if (!com.virtus.remens.scan.OnlineLookup.geminiAvailable())
                         Text(t("İnternetten otomatik bulma için Ben > Asistan ve yapay zekâ bölümüne Gemini anahtarı gir."), style = MaterialTheme.typography.labelSmall)
                 }
-                if (ocrBusy) Text(t("Metin okunuyor…"))
+                if (ocrBusy) Text(t("Fotoğraf inceleniyor: barkod ve ilaç adı aranıyor…"))
+                if (autoFilled.isNotEmpty()) Text("✨ " + tf("Form otomatik dolduruldu ({0}). Kontrol et, gerekirse aşağıdan başka sonucu seç.", t(autoFilled)),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 ocr?.let { r ->
-                    if (r.matches.isEmpty()) Text(t("Kutudan tanınan ilaç yok; adı elle yaz."), style = MaterialTheme.typography.bodySmall)
-                    r.matches.forEach { mi ->
-                        Text("• ${mi.name}", Modifier.fillMaxWidth().clickable {
-                            m = m.copy(name = mi.name, ingredient = mi.ingredient, category = mi.category, form = mi.form); ocr = null
-                        }.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.primary)
-                    }
+                    if (!ocrBusy && autoFilled.isEmpty() && !geminiBusy && candidates.isEmpty()) Text(t("Kutudan tanınan ilaç yok; adı elle yaz."), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            val shown = if (photoRemoved) null else photoBmp ?: existingPhoto
+            Section(t("Kutu fotoğrafı")) {
+                if (shown != null) {
+                    androidx.compose.foundation.Image(shown.asImageBitmap(), m.name, Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.large),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    Text(t("Hatırlatma geldiğinde bu fotoğraf gösterilir."), style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { camera.launch(camUri) }) { Text(if (shown == null) "📷 " + t("Fotoğraf çek") else t("Değiştir")) }
+                    if (shown != null) TextButton(onClick = { photoBmp = null; photoRemoved = true }) { Text(t("Fotoğrafı kaldır")) }
                 }
             }
             Section(t("İlaç")) {
@@ -489,7 +549,10 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
             }
             if (editId != null) OutlinedButton(onClick = { confirmDelete = true }, Modifier.fillMaxWidth().padding(16.dp)) { Text(t("İlacı sil")) }
             Button(enabled = valid, onClick = {
-                Actions.saveMed(m.copy(stock = stockText.toIntOrNull() ?: -1, startDate = m.startDate.ifBlank { LocalDate.now().toString() })); nav.pop()
+                Actions.saveMed(m.copy(stock = stockText.toIntOrNull() ?: -1, startDate = m.startDate.ifBlank { LocalDate.now().toString() }))
+                photoBmp?.let { b -> Thread { com.virtus.remens.data.MedPhoto.save(ctx.applicationContext, m.id, b) }.start() }
+                if (photoRemoved && photoBmp == null) com.virtus.remens.data.MedPhoto.delete(ctx, m.id)
+                nav.pop()
             }, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text(t("Kaydet")) }
             Spacer(Modifier.height(40.dp))
         }

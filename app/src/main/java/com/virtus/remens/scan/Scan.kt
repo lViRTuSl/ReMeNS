@@ -31,7 +31,43 @@ object Scan {
         return m?.groupValues?.get(1)?.trimStart('0')?.ifEmpty { null } ?: raw.trim()
     }
 
-    data class OcrResult(val text: String, val matches: List<MedInfo>, val strength: String, val expiry: String)
+    data class OcrResult(val text: String, val matches: List<MedInfo>, val strength: String, val expiry: String,
+                         val barcode: String? = null, val cropped: Bitmap? = null)
+
+    /**
+     * Kutu fotoğrafını analiz eder: barkod/karekod ve metin bulur, kutu bölgesine göre otomatik kırpar.
+     * Kırpma: bulunan metin bloklarının ve barkodun kapladığı alan + kenar payı.
+     */
+    fun analyzePhoto(bmp: Bitmap, onResult: (OcrResult?) -> Unit) {
+        val img = InputImage.fromBitmap(bmp, 0)
+        val bc = com.google.mlkit.vision.barcode.BarcodeScanning.getClient(
+            com.google.mlkit.vision.barcode.BarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_DATA_MATRIX, Barcode.FORMAT_QR_CODE, Barcode.FORMAT_CODE_128).build()
+        )
+        bc.process(img).addOnCompleteListener { bt ->
+            val codes = if (bt.isSuccessful) bt.result else emptyList()
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(img)
+                .addOnSuccessListener { txt ->
+                    val boxes = txt.textBlocks.mapNotNull { it.boundingBox } + codes.mapNotNull { it.boundingBox }
+                    val crop = cropTo(bmp, boxes)
+                    val base = analyze(txt.text)
+                    onResult(base.copy(barcode = codes.firstNotNullOfOrNull { gtin(it.rawValue) }, cropped = crop))
+                }
+                .addOnFailureListener { onResult(OcrResult("", emptyList(), "", "", codes.firstNotNullOfOrNull { gtin(it.rawValue) }, bmp)) }
+        }
+    }
+
+    private fun cropTo(b: Bitmap, boxes: List<android.graphics.Rect>): Bitmap {
+        if (boxes.isEmpty()) return b
+        val r = android.graphics.Rect(boxes.minOf { it.left }, boxes.minOf { it.top }, boxes.maxOf { it.right }, boxes.maxOf { it.bottom })
+        val padX = (r.width() * 0.12f).toInt() + 24; val padY = (r.height() * 0.12f).toInt() + 24
+        val left = (r.left - padX).coerceAtLeast(0); val top = (r.top - padY).coerceAtLeast(0)
+        val right = (r.right + padX).coerceAtMost(b.width); val bottom = (r.bottom + padY).coerceAtMost(b.height)
+        val w = right - left; val h = bottom - top
+        // Çok küçük bir alan bulunduysa (tek kelime) kırpma yapma
+        if (w < b.width * 0.25f || h < b.height * 0.2f) return b
+        return Bitmap.createBitmap(b, left, top, w, h)
+    }
 
     fun recognize(bmp: Bitmap, onResult: (OcrResult?) -> Unit) {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(InputImage.fromBitmap(bmp, 0))

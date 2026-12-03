@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "2.4.0",
+  "versionCode": 7,
+  "versionName": "2.5.0",
   "apk": "ReMeNS.apk",
-  "notes": "İlaç ekranı kutucuklu yeni tasarım: dozu almak için kutuya dokun. Daha büyük ve okunaklı yazılar. Tüm ilaçlar için hatırlatmalar otomatik; alınmayan doz 30 dk sonra yeniden hatırlatılır.",
-  "notesEn": "New tile-based medication screen: tap a tile to mark a dose. Larger, easier-to-read text. Reminders are automatic for all medicines; missed doses are reminded again after 30 minutes."
+  "notes": "İlaç kutusu fotoğrafı: otomatik kırpılır, barkod ve ilaç adı tanınıp form otomatik doldurulur. Fotoğraf uygulamada şifreli saklanır; hatırlatmada fotoğraflı ekran ve bildirim gösterilir. İlaç silinince fotoğrafı da silinir.",
+  "notesEn": "Medicine box photo: auto-cropped, barcode and name recognised and the form filled automatically. Photos are stored encrypted in the app; reminders show a full-screen card and notification with the photo. Deleting a medicine deletes its photo."
 }

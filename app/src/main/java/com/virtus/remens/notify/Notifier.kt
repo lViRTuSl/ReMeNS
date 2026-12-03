@@ -27,18 +27,20 @@ object Notifier {
         nm.createNotificationChannel(NotificationChannel(CH_ALERT, t("Önemli sağlık uyarıları"), NotificationManager.IMPORTANCE_HIGH))
     }
 
-    fun openApp(ctx: Context, tab: Int = 0): PendingIntent {
+    fun openApp(ctx: Context, tab: Int = 0, extras: Map<String, String> = emptyMap(), req: Int = tab): PendingIntent {
         val i = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("tab", tab)
+            extras.forEach { (k, v) -> putExtra(k, v) }
         }
-        return PendingIntent.getActivity(ctx, tab, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return PendingIntent.getActivity(ctx, req, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     @SuppressLint("MissingPermission")
     fun show(
         ctx: Context, id: Int, channel: String, rawTitle: String, text: String,
-        actions: List<NotificationCompat.Action> = emptyList(), tab: Int = 0, pid: String = Repo.activeId
+        actions: List<NotificationCompat.Action> = emptyList(), tab: Int = 0, pid: String = Repo.activeId,
+        picture: android.graphics.Bitmap? = null, extras: Map<String, String> = emptyMap()
     ) {
         val nmc = NotificationManagerCompat.from(ctx)
         if (!nmc.areNotificationsEnabled()) return
@@ -50,9 +52,12 @@ object Notifier {
             .setColor(0xFFD6336C.toInt())
             .setContentTitle(title)
             .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setStyle(if (picture != null) NotificationCompat.BigPictureStyle().bigPicture(picture).setSummaryText(text)
+                      else NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
-            .setContentIntent(openApp(ctx, tab))
+            .setContentIntent(openApp(ctx, tab, extras, if (extras.isEmpty()) tab else id))
+        if (picture != null) b.setLargeIcon(picture)
+        b
             .setPriority(if (channel == CH_MEDS || channel == CH_ALERT) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
         actions.forEach { b.addAction(it) }
         if (discreet) {

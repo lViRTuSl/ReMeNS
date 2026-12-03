@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -452,5 +453,43 @@ fun startUpdate(ctx: android.content.Context, scope: kotlinx.coroutines.Coroutin
         val r = withContext(Dispatchers.IO) { runCatching { com.virtus.remens.data.Updater.download(ctx, info) { p -> scope.launch { status(tf("İndiriliyor… %{0}", p)) } } } }
         r.onSuccess { com.virtus.remens.data.Updater.install(ctx, it); status(t("Kurulum ekranı açıldı.")) }
             .onFailure { status(t("İndirme başarısız.")) }
+    }
+}
+
+// ---------------- Hatırlatma ekranı (fotoğraflı) ----------------
+data class DoseRequest(val pid: String, val medId: String, val slot: String)
+
+@Composable
+fun DoseAlert(req: DoseRequest, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val d = Repo.dataOf(req.pid)
+    val m = d.meds.firstOrNull { it.id == req.medId } ?: run { onClose(); return }
+    val photo = remember(req.medId) { com.virtus.remens.data.MedPhoto.load(ctx, req.medId) }
+    val (emoji, col) = medStyle(m.category)
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Card(Modifier.fillMaxWidth().padding(16.dp), shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("⏰ " + tf("{0} zamanı ({1})", "", req.slot).trim(), style = MaterialTheme.typography.titleMedium, color = col)
+                if (photo != null) androidx.compose.foundation.Image(
+                    photo.asImageBitmap(), m.name,
+                    Modifier.fillMaxWidth().height(260.dp).clip(MaterialTheme.shapes.large),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                ) else Text(emoji, style = MaterialTheme.typography.displaySmall)
+                Text(m.name, style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                val det = listOfNotNull(m.doseText.ifBlank { null }, m.strength.ifBlank { null }, m.food.takeIf { it != com.virtus.remens.data.FoodRule.ANY }?.label).joinToString(" · ")
+                if (det.isNotBlank()) Text(det, style = MaterialTheme.typography.titleMedium)
+                if (m.notes.isNotBlank()) Text(m.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { Actions.setDose(m.id, LocalDate.now(), req.slot, com.virtus.remens.data.DoseStatus.TAKEN, req.pid); onClose() },
+                    modifier = Modifier.fillMaxWidth().height(60.dp)) { Text("✓ " + t("Aldım"), style = MaterialTheme.typography.titleLarge) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = {
+                        com.virtus.remens.notify.Scheduler.snoozeMed(ctx, req.pid, m.id, req.slot, d.settings.snoozeMin); onClose()
+                    }, modifier = Modifier.weight(1f)) { Text(tf("{0} dk ertele", d.settings.snoozeMin)) }
+                    OutlinedButton(onClick = { Actions.setDose(m.id, LocalDate.now(), req.slot, com.virtus.remens.data.DoseStatus.SKIPPED, req.pid); onClose() },
+                        modifier = Modifier.weight(1f)) { Text(t("Atla")) }
+                }
+            }
+        }
     }
 }

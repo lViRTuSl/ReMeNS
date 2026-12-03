@@ -365,6 +365,25 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
             if (code != null) { lookup(code, auto = true); return@analyzePhoto }
             val local = com.virtus.remens.scan.OnlineLookup.fromText(ctx, r.text)
             if (local.isNotEmpty()) { lookupCode = "📷"; candidates = local; apply(local.first(), keepList = true) }
+            if (com.virtus.remens.ai.Nano.ready()) {
+                lookupCode = "📷"; geminiBusy = true
+                val shot = r.cropped ?: full
+                scope.launch {
+                    val n = com.virtus.remens.scan.OnlineLookup.nano(ctx, r.text, shot)
+                    geminiBusy = false
+                    n.firstOrNull { it.expiry.isNotBlank() }?.let { m = m.copy(expiry = m.expiry.ifBlank { it.expiry }) }
+                    if (n.isNotEmpty()) {
+                        candidates = (n + candidates).distinctBy { it.name.uppercase() }
+                        if (local.isEmpty()) apply(n.first(), keepList = true)
+                    } else if (local.isEmpty() && com.virtus.remens.scan.OnlineLookup.geminiAvailable() && r.text.isNotBlank()) {
+                        geminiBusy = true
+                        val g = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.virtus.remens.scan.OnlineLookup.geminiText(r.text) }.getOrNull() }
+                        geminiBusy = false
+                        if (g != null) { candidates = listOf(g); apply(g, keepList = true) }
+                    }
+                }
+            }
+            else if (local.isNotEmpty()) {}
             else if (com.virtus.remens.scan.OnlineLookup.geminiAvailable() && r.text.isNotBlank()) {
                 lookupCode = "📷"; candidates = emptyList(); geminiBusy = true
                 scope.launch {
@@ -423,7 +442,7 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
                             }
                         }
                     }
-                    if (geminiBusy) Text(t("İnternette aranıyor…"), style = MaterialTheme.typography.bodySmall)
+                    if (geminiBusy) Text(t(if (com.virtus.remens.ai.Nano.ready()) "Cihazdaki yapay zekâ inceliyor…" else "İnternette aranıyor…"), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { com.virtus.remens.scan.OnlineLookup.openWebSearch(ctx, code) }) { Text(t("Web'de ara")) }
                         TextButton(onClick = { lookupCode = null; candidates = emptyList() }) { Text(t("Elle gir")) }

@@ -22,6 +22,14 @@ Sürüm APK'ları `keystore/remens-release.jks` ile imzalanır; şifreler `keyst
 - `widget/` ana ekran widget'ı, `report/` doktor için PDF raporu
 - `health/` Health Connect, `wear/` saat köprüsü, `scan/` barkod ve metin tanıma, `assistant/`, `importer/`, `edu/`
 
+## 2.8
+- Cihazdaki Gemini Nano (Android AICore, ML Kit GenAI Prompt API) desteği. Ben > Asistan ve yapay zekâ > "Cihazdaki Gemini Nano".
+- İlaç kutusu fotoğrafı: barkod yoksa fotoğraf + OCR metni Nano'ya verilir; ad, etken madde, doz, form ve son kullanma tarihi çıkarılır, sonuç TİTCK listesiyle eşleştirilir (ATC dahil). Veri telefondan çıkmaz.
+- Asistan: bulut Gemini kapalıyken cihaz içi Nano yanıtlar.
+- Google kuralı gereği Nano yalnızca uygulama ön plandayken çalışır; arka plan işleri kuyruğa alınır, uygulama açılınca işlenir. Model indirme/ısıtma açılışta otomatik.
+- Sıra: TİTCK listesi → Gemini Nano → bulut Gemini → yerel liste. Desteklemeyen telefonlarda eski davranış sürer.
+- Kotlin 2.3.21'e yükseltildi.
+
 ## 2.7
 - Erkekler için yaşa göre sağlık taramaları (Ben > Sağlık kayıtları > Sağlık taramaları): tansiyon, kolesterol, kan şekeri, kolon kanseri, PSA, genel kontrol; ayın 1'inde zamanı gelenler hatırlatılır, Bugün ekranında kart.
 - Şifreli yedek artık ilaç kutusu fotoğraflarını da içerir (eski yedekler okunmaya devam eder).

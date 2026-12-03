@@ -114,11 +114,13 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
+        com.virtus.remens.ai.Nano.onBackground()
         stoppedAt = SystemClock.elapsedRealtime()
     }
 
     override fun onStart() {
         super.onStart()
+        com.virtus.remens.ai.Nano.onForeground()
         if (stoppedAt > 0 && Repo.data.value.settings.pinHash.isNotEmpty() && SystemClock.elapsedRealtime() - stoppedAt > 60_000) locked.value = true
     }
 

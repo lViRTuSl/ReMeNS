@@ -113,6 +113,10 @@ object Assistant {
             "(very heavy bleeding, severe pain, bleeding in pregnancy or after menopause, no period >90 days, fever) advise seeing a doctor. " +
             "Never present calendar predictions as contraception. In emergencies tell them to call 112."
 
+    /** Cihazdaki Gemini Nano ile yanıt (ön planda, internetsiz). */
+    suspend fun nano(d: AppData, question: String): String? =
+        com.virtus.remens.ai.Nano.ask(sys + " Reply in at most 6 short sentences.\n\nUser data:\n" + context(d).take(5000) + "\n\nQuestion: " + question, maxTokens = 400, temp = 0.3f)
+
     /** Gemini API çağrısı (IO iş parçacığında çağrılmalı). */
     fun gemini(apiKey: String, model: String, d: AppData, question: String, history: List<Pair<String, String>>): String {
         val body = buildJsonObject {

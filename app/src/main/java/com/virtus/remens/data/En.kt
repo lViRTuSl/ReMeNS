@@ -12,6 +12,16 @@ object En {
         p6(this)
     }
     private fun p0(m: HashMap<String, String>) {
+        m["Cihazdaki Gemini Nano"] = "On-device Gemini Nano"
+        m["Cihazdaki yapay zekâ inceliyor…"] = "On-device AI is analysing…"
+        m["Cihaz içi yapay zekâ sonucudur; kutuyla karşılaştırarak doğrula."] = "On-device AI result; verify it against the box."
+        m["Cihazdaki yapay zekâ şu an yanıt veremedi. Biraz sonra tekrar dene."] = "On-device AI couldn't answer right now. Try again shortly."
+        m["Cihazdaki Gemini Nano yanıtlıyor: hiçbir veri telefondan çıkmaz."] = "On-device Gemini Nano is answering: no data leaves your phone."
+        m["Hazır: fotoğraf tanıma ve asistan internetsiz, telefonda çalışır"] = "Ready: photo recognition and assistant run offline on your phone"
+        m["Model indiriliyor… {0} MB"] = "Downloading model… {0} MB"
+        m["Model telefona indirilebilir (Wi-Fi önerilir)"] = "Model can be downloaded to the phone (Wi-Fi recommended)"
+        m["Bu telefon desteklemiyor; bulut Gemini veya yerel yöntem kullanılır"] = "Not supported on this phone; cloud Gemini or local methods are used"
+        m["Modeli indir"] = "Download model"
         m["Aynı ilaç sınıfı ({0})"] = "Same drug class ({0})"
         m["{0} aynı sınıftan; birlikte kullanım çoğu zaman gereksizdir ve yan etki riskini artırır."] = "{0} are in the same class; using them together is often unnecessary and increases side-effect risk."
         m["Ciddi kanama riski"] = "Serious bleeding risk"
@@ -758,7 +768,7 @@ object En {
         m["Rapor oluşturulamadı"] = "Could not create report"
         m["Son {0} ay"] = "Last {0} months"
         m["Hakkında"] = "About"
-        m["ReMeNS 2.7 · ViRTuS"] = "ReMeNS 1.0 · ViRTuS"
+        m["ReMeNS 2.8 · ViRTuS"] = "ReMeNS 1.0 · ViRTuS"
         m["KVKK: Sağlık verilerin özel nitelikli kişisel veridir. ReMeNS verileri yalnızca cihazında, şifreli olarak saklar; sunucuya göndermez, reklam veya analiz SDK'sı içermez. Verilerini istediğin an yedekleyebilir veya kalıcı olarak silebilirsin."] = "Privacy: health data is sensitive personal data. ReMeNS stores data only on your device, encrypted; it does not send it to a server and contains no ad or analytics SDKs. You can back up or permanently delete your data at any time."
         m["Acil durumda 112'yi ara."] = "In an emergency call 112."
         m["PIN belirle"] = "Set PIN"

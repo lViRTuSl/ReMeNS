@@ -1,5 +1,6 @@
 package com.virtus.remens.ui
 
+import androidx.compose.runtime.collectAsState
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -174,6 +175,13 @@ fun AssistantScreen(data: AppData) {
                 }
                 msgs += "model" to r; busy = false
             }
+        } else if (local == null && com.virtus.remens.ai.Nano.ready()) {
+            busy = true
+            scope.launch {
+                val r = com.virtus.remens.assistant.Assistant.nano(Repo.data.value, text)
+                msgs += "model" to (r ?: t("Cihazdaki yapay zekâ şu an yanıt veremedi. Biraz sonra tekrar dene."))
+                busy = false
+            }
         } else {
             msgs += "model" to (local ?: t("Bunu cihaz içi asistanla yanıtlayamıyorum. Şunları sorabilirsin: \"Reglim neden gecikti?\", \"Sonraki regl ne zaman?\", \"Ovulasyon ne zaman?\", \"Bugün hangi ilaçlarım var?\", \"Stoğu biten ilaç var mı?\", \"Ağrım ne zaman artıyor?\", \"Bir uyarı var mı?\". Daha geniş sorular için Ben > Asistan ayarlarından yapay zekâyı açabilirsin."))
         }
@@ -182,6 +190,7 @@ fun AssistantScreen(data: AppData) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
             item {
                 Text(if (s.aiEnabled && s.aiKey.isNotBlank()) t("Yapay zekâ açık: sorun ve anonim döngü özetin Google Gemini'ye gönderilir. Ad, not ve etiketler gönderilmez.")
+                else if (com.virtus.remens.ai.Nano.ready()) t("Cihazdaki Gemini Nano yanıtlıyor: hiçbir veri telefondan çıkmaz.")
                 else t("Cihaz içi asistan: yanıtlar yalnızca telefonundaki verilerden üretilir, internete bir şey gönderilmez."),
                     Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -214,6 +223,7 @@ fun AssistantSettings(data: AppData) {
     var key by remember(s.aiKey) { mutableStateOf(s.aiKey) }
     var model by remember(s.aiModel) { mutableStateOf(s.aiModel) }
     Section(t("Asistan ve yapay zekâ")) {
+        NanoRow(s.nanoOn)
         SwitchRow(t("Yapay zekâ yanıtları (Gemini)"), s.aiEnabled, t("Kapalıyken asistan yalnızca cihaz içinde çalışır")) { on -> Actions.settings { it.copy(aiEnabled = on) } }
         if (s.aiEnabled) {
             TextF(t("Gemini API anahtarı"), key) { key = it.trim() }
@@ -528,4 +538,20 @@ fun ScreeningScreen(data: AppData) {
         Text(t("Bu öneriler geneldir; kişisel risklerine göre hekimin farklı bir takvim önerebilir."), Modifier.padding(16.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+private fun NanoRow(on: Boolean) {
+    val st by com.virtus.remens.ai.Nano.state.collectAsState()
+    val bytes by com.virtus.remens.ai.Nano.progress.collectAsState()
+    LaunchedEffect(on) { if (on) com.virtus.remens.ai.Nano.refresh() }
+    SwitchRow(t("Cihazdaki Gemini Nano"), on, when (st) {
+        com.virtus.remens.ai.Nano.State.READY -> t("Hazır: fotoğraf tanıma ve asistan internetsiz, telefonda çalışır")
+        com.virtus.remens.ai.Nano.State.DOWNLOADING -> tf("Model indiriliyor… {0} MB", (bytes / 1_048_576).toString())
+        com.virtus.remens.ai.Nano.State.DOWNLOADABLE -> t("Model telefona indirilebilir (Wi-Fi önerilir)")
+        com.virtus.remens.ai.Nano.State.UNAVAILABLE -> t("Bu telefon desteklemiyor; bulut Gemini veya yerel yöntem kullanılır")
+        else -> t("Kontrol ediliyor…")
+    }) { v -> Actions.settings { it.copy(nanoOn = v) }; if (v) com.virtus.remens.ai.Nano.onForeground() }
+    if (on && st == com.virtus.remens.ai.Nano.State.DOWNLOADABLE)
+        TextButton(onClick = { com.virtus.remens.ai.Nano.download() }) { Text(t("Modeli indir")) }
 }

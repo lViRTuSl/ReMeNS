@@ -126,6 +126,7 @@ data class Settings(
     val healthConnect: Boolean = false,
     val lastHealthSync: Long = 0,
     val aiEnabled: Boolean = false,
+    val nanoOn: Boolean = true,
     val aiKey: String = "",
     val aiModel: String = "gemini-2.5-flash",
     val autoBackupUri: String = "",

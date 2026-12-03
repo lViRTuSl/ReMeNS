@@ -29,7 +29,7 @@ data class DrugCandidate(
     val category: MedCategory? = null,
     val note: String = "",
     val atc: String = ""
-)
+) { var expiry: String = "" }
 
 /**
  * Hibrit ilaç bulma: 1) cihazdaki TİTCK listesi, 2) Gemini + Google Arama (kullanıcının API anahtarıyla),
@@ -101,13 +101,33 @@ object OnlineLookup {
         val text = con.inputStream.bufferedReader().use { it.readText() }
         val answer = (Json.parseToJsonElement(text) as JsonObject)["candidates"]?.jsonArray?.getOrNull(0)?.jsonObject
             ?.get("content")?.jsonObject?.get("parts")?.jsonArray?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.content ?: "" } ?: return null
+        return parse(answer, "İnternet (Gemini)", "Yapay zekâ web sonucudur; kutuyla karşılaştırarak doğrula.")
+    }
+
+    private fun parse(answer: String, source: String, note: String): DrugCandidate? {
         val js = Regex("\\{[\\s\\S]*\\}").find(answer)?.value ?: return null
         val o = runCatching { Json.parseToJsonElement(js) as JsonObject }.getOrNull() ?: return null
         fun f(k: String) = o[k]?.jsonPrimitive?.content?.takeIf { it != "null" } ?: ""
         if (f("found") == "false" || f("name").isBlank()) return null
         val (ing, cat) = enrich(f("name") + " " + f("ingredient"))
-        return DrugCandidate("İnternet (Gemini)", f("name"), f("ingredient").ifBlank { ing }.lowercase(), f("strength"), f("form"), cat,
-            "Yapay zekâ web sonucudur; kutuyla karşılaştırarak doğrula.")
+        return DrugCandidate(source, f("name"), f("ingredient").ifBlank { ing }.lowercase(), f("strength"), f("form"), cat, note).also { it.expiry = f("expiry") }
+    }
+
+    /**
+     * Cihazdaki Gemini Nano ile kutu fotoğrafı + OCR metninden ürünü tanır (internet gerekmez, veri telefondan çıkmaz).
+     * Sonuç TİTCK listesinde eşleştirilir; eşleşme varsa resmi kayıt (ATC dahil) önce gelir.
+     */
+    suspend fun nano(ctx: Context, ocrText: String, photo: android.graphics.Bitmap?): List<DrugCandidate> {
+        val prompt = "Bu bir ilaç veya gıda takviyesi kutusu. Fotoğrafa ve kutudan okunan metne bakarak ürünü belirle. " +
+            "Yalnızca şu JSON'u döndür: {\"name\":\"ticari ad\",\"ingredient\":\"etken madde (küçük harf)\",\"strength\":\"ör. 500 mg\"," +
+            "\"form\":\"Tablet/Kapsül/Şurup/...\",\"expiry\":\"YYYY-MM veya boş\",\"found\":true}. Emin değilsen {\"found\":false}. Uydurma.\n" +
+            "Kutu metni:\n" + ocrText.take(1200)
+        val ans = com.virtus.remens.ai.Nano.ask(prompt, photo?.let { com.virtus.remens.data.MedPhoto.scale(it, 768) }) ?: return emptyList()
+        val c = parse(ans, "Cihazdaki Gemini Nano", "Cihaz içi yapay zekâ sonucudur; kutuyla karşılaştırarak doğrula.") ?: return emptyList()
+        val word = c.name.split(' ', '-').firstOrNull { it.length >= 3 } ?: return listOf(c)
+        val st = c.strength.replace(" ", "").replace(",", ".").uppercase()
+        val hits = localByName(ctx, word).sortedByDescending { if (st.isNotBlank() && it.name.replace(" ", "").replace(",", ".").uppercase().contains(st)) 1 else 0 }.take(3)
+        return (hits.map { it.also { h -> h.expiry = c.expiry } } + c)
     }
 
     /** Kutu metnindeki ilaç adını cihazdaki TİTCK listesinde bulmaya çalışır. */

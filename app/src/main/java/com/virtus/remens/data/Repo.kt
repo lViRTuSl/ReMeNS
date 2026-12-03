@@ -40,7 +40,7 @@ object Repo {
         } catch (e: Exception) { ProfileIndex() }
         if (_profiles.value.list.none { it.id == activeId }) _profiles.value = _profiles.value.copy(active = "main")
         _data.value = load(activeId)
-        L.apply(_data.value.settings.lang)
+        L.apply(_data.value.settings)
     }
 
     private fun load(id: String): AppData {
@@ -83,7 +83,7 @@ object Repo {
         val snap: AppData
         if (id == activeId) {
             _data.update(f); snap = _data.value
-            L.apply(snap.settings.lang)
+            L.apply(snap.settings)
         } else synchronized(cache) {
             snap = f(dataOf(id)); cache[id] = snap
         }
@@ -120,7 +120,7 @@ object Repo {
             _profiles.update { it.copy(active = id) }
             _data.value = cache.remove(id) ?: load(id)
         }
-        L.apply(_data.value.settings.lang)
+        L.apply(_data.value.settings)
         io.execute { saveIndex(); RemensWidget.updateAll(ctx); WearSync.push(ctx) }
     }
 

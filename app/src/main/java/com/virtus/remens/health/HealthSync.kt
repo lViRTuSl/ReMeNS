@@ -74,7 +74,7 @@ object HealthSync {
         // ReMeNS -> Health Connect (eksik regl kayıtları)
         var written = 0
         val d0 = Repo.data.value
-        if (HealthPermission.getWritePermission(MenstruationPeriodRecord::class) in got) {
+        if (d0.settings.cycleOn && HealthPermission.getWritePermission(MenstruationPeriodRecord::class) in got) {
             val today = LocalDate.now()
             val toWrite = d0.periods.filter { p ->
                 val st = LocalDate.parse(p.start)
@@ -101,7 +101,7 @@ object HealthSync {
             hr.forEach { (k, v) -> edit(k) { it.copy(heartRate = v.average().roundToInt()) } }
             // Health Connect -> ReMeNS (eksik regl kayıtları)
             val periods = d.periods.toMutableList()
-            hcPeriods.forEach { r ->
+            if (d.settings.cycleOn) hcPeriods.forEach { r ->
                 val st = r.startTime.atZone(zone).toLocalDate()
                 val en = r.endTime.atZone(zone).toLocalDate().minusDays(1).let { if (it.isBefore(st)) st else it }
                 if (periods.none { abs(CycleEngine.between(LocalDate.parse(it.start), st)) <= 2 }) {

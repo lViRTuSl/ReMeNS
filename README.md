@@ -22,6 +22,10 @@ Sürüm APK'ları `keystore/remens-release.jks` ile imzalanır; şifreler `keyst
 - `widget/` ana ekran widget'ı, `report/` doktor için PDF raporu
 - `health/` Health Connect, `wear/` saat köprüsü, `scan/` barkod ve metin tanıma, `assistant/`, `importer/`, `edu/`
 
+## 2.6
+- İlk kurulumda kadın / erkek seçimi. Kadın: ReMeNS adı, pembe damla simgesi, tüm özellikler. Erkek: ReMaNS adı, mavi damla simgesi; regl/döngü takibi kapalı (Takvim sekmesi, kanama, doğurganlık, döngü uyarıları ve hatırlatmaları gizli), ilaç, takviye, su, egzersiz, sağlık takibi açık.
+- Ayarlar > Profil: kullanıcı türü ve "Regl / döngü takibi" anahtarı; simge ve ad anında değişir (activity-alias).
+
 ## 2.5
 - Kutu fotoğrafı (tam çözünürlük): metin/barkod alanına göre otomatik kırpma, fotoğraftan barkod ve ilaç adı tanıma; TİTCK listesi veya Gemini web aramasıyla ticari ad ve etkin madde forma otomatik doldurulur.
 - Fotoğraf uygulama içinde şifreli saklanır (`med_photos/`); ilaç silinince fotoğrafı da silinir.

@@ -123,13 +123,13 @@ object Scheduler {
         add(1, nextAt(now, wake.plusHours(1)), K_DAILY_CHECK)
         if (s.on(RType.DAILY_LOG)) add(2, nextAt(now, MedEngine.t(s.dailyLogTime)), K_DAILY_LOG)
         val tampon = d.logs[LocalDate.now().toString()]?.tamponAt ?: 0L
-        if (s.on(RType.TAMPON) && tampon > 0) {
+        if (s.cycleOn && s.on(RType.TAMPON) && tampon > 0) {
             val at = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(tampon), ZoneId.systemDefault()).plusHours(s.tamponHours.toLong())
             if (at.isAfter(now)) add(3, at, K_TAMPON)
         }
         if (s.has(Module.WATER) && s.on(RType.WATER)) add(4, nextInWindow(now, wake.plusHours(1), sleep.minusHours(1), s.waterEveryH), K_WATER)
         if (s.has(Module.EXERCISE) && s.on(RType.MOVE)) add(5, nextInWindow(now, LocalTime.of(10, 0), LocalTime.of(19, 0), s.moveEveryH), K_MOVE)
-        if (s.on(RType.BBT) || (s.goal == Goal.TTC && s.reminders[RType.BBT] == null)) add(6, nextAt(now, wake), K_BBT)
+        if (s.cycleOn && (s.on(RType.BBT) || (s.goal == Goal.TTC && s.reminders[RType.BBT] == null))) add(6, nextAt(now, wake), K_BBT)
         if (s.has(Module.SLEEP) && s.on(RType.SLEEP)) add(7, nextAt(now, sleep.minusMinutes(30)), K_SLEEP)
         if (s.on(RType.SUMMARY)) {
             var sun = LocalDateTime.of(now.toLocalDate().with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)), LocalTime.of(19, 0))

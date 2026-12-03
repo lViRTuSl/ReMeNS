@@ -108,13 +108,21 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
 
         Section(t("Profil ve mod")) {
             TextF(t("Ad"), s.name) { v -> Actions.settings { it.copy(name = v) } }
+            Text(t("Kullanıcı"))
+            SingleChips(listOf("female" to "💗 " + t("Kadın") + " · ReMeNS", "male" to "💙 " + t("Erkek") + " · ReMaNS"), s.gender) { g ->
+                Actions.settings { it.copy(gender = g, cycleOn = g == "female") }
+                setLauncher(ctx, g == "male", s.disguised)
+            }
+            SwitchRow(t("Regl / döngü takibi"), s.cycleOn, t("Kapalıyken regl, döngü ve doğurganlık özellikleri gizlenir")) { on -> Actions.settings { it.copy(cycleOn = on) } }
+            if (s.cycleOn) {
             Text(t("Mod"))
             SingleChips(Goal.entries.map { it to it.label }, s.goal) { g -> Actions.settings { it.copy(goal = g) } }
             if (s.goal == Goal.PREGNANT) DateButton(t("Son adet tarihi"), s.pregnancyStart.toDate(), max = LocalDate.now()) { d -> Actions.settings { it.copy(pregnancyStart = d.toString()) } }
             Stepper(t("Varsayılan döngü"), s.avgCycle, 18..60, suffix = t(" gün")) { v -> Actions.settings { it.copy(avgCycle = v) } }
             Stepper(t("Varsayılan regl süresi"), s.avgPeriod, 2..10, suffix = t(" gün")) { v -> Actions.settings { it.copy(avgPeriod = v) } }
             Stepper(t("Luteal faz"), s.luteal, 9..17, suffix = t(" gün")) { v -> Actions.settings { it.copy(luteal = v) } }
-            DateButton(t("Son jinekolog kontrolü"), s.lastGyneco.toDate(), max = LocalDate.now()) { d -> Actions.settings { it.copy(lastGyneco = d.toString()) } }
+            }
+            DateButton(if (s.gender == "male") t("Son genel sağlık kontrolü") else t("Son jinekolog kontrolü"), s.lastGyneco.toDate(), max = LocalDate.now()) { d -> Actions.settings { it.copy(lastGyneco = d.toString()) } }
             var allergyText by remember(s.allergies) { mutableStateOf(s.allergies.joinToString(", ")) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextF(t("Alerjiler (virgülle)"), allergyText, Modifier.weight(1f)) { allergyText = it }
@@ -169,7 +177,8 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
                 Stepper(t("Su hatırlatma aralığı"), s.waterEveryH, 1..4, suffix = t(" sa")) { v -> Actions.settings { it.copy(waterEveryH = v) } }
             }
             if (s.has(Module.EXERCISE)) Stepper(t("Hareket hatırlatma aralığı"), s.moveEveryH, 1..4, suffix = t(" sa")) { v -> Actions.settings { it.copy(moveEveryH = v) } }
-            RType.entries.forEach { t ->
+            val cycleTypes = setOf(RType.PERIOD_SOON, RType.PERIOD_START_ASK, RType.PERIOD_LATE, RType.PERIOD_END_ASK, RType.PMS, RType.SYMPTOM_FORECAST, RType.FERTILE, RType.BBT, RType.TAMPON, RType.PREG_TEST)
+            RType.entries.filter { s.cycleOn || it !in cycleTypes }.forEach { t ->
                 SwitchRow(t.label, s.on(t)) { on -> Actions.settings { it.copy(reminders = it.reminders + (t to on)) } }
             }
         }
@@ -215,7 +224,7 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
         }
 
         Section(t("Hakkında")) {
-            Text(t("ReMeNS 2.5 · ViRTuS"), fontWeight = FontWeight.Medium)
+            Text(t("ReMeNS 2.6 · ViRTuS"), fontWeight = FontWeight.Medium)
             Text(DISCLAIMER, style = MaterialTheme.typography.bodySmall)
             Text(t("KVKK: Sağlık verilerin özel nitelikli kişisel veridir. ReMeNS verileri yalnızca cihazında, şifreli olarak saklar; sunucuya göndermez, reklam veya analiz SDK'sı içermez. Verilerini istediğin an yedekleyebilir veya kalıcı olarak silebilirsin."),
                 style = MaterialTheme.typography.bodySmall)
@@ -249,7 +258,7 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
     if (wipeDialog) AlertDialog(
         onDismissRequest = { wipeDialog = false }, title = { Text(t("Tüm veriler silinsin mi?")) },
         text = { Text(t("Regl, ilaç, sağlık kayıtları ve ayarların kalıcı olarak silinir. Bu işlem geri alınamaz.")) },
-        confirmButton = { TextButton(onClick = { setDisguise(ctx, false); Repo.wipe(); wipeDialog = false }) { Text(t("Sil"), color = MaterialTheme.colorScheme.error) } },
+        confirmButton = { TextButton(onClick = { setLauncher(ctx, false, false); Repo.wipe(); wipeDialog = false }) { Text(t("Sil"), color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { wipeDialog = false }) { Text(t("Vazgeç")) } }
     )
     pwMode?.let { mode ->
@@ -283,12 +292,17 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
     }
 }
 
-fun setDisguise(ctx: Context, on: Boolean) {
+fun setDisguise(ctx: Context, on: Boolean) = setLauncher(ctx, Repo.data.value.settings.gender == "male", on)
+
+/** Ana ekran simgesi ve adı: kadın → ReMeNS (pembe), erkek → ReMaNS (mavi), kamuflaj → Notlarım. */
+fun setLauncher(ctx: Context, male: Boolean, disguised: Boolean) {
     val pm = ctx.packageManager
-    val def = ComponentName(ctx, "com.virtus.remens.LauncherDefault")
-    val dis = ComponentName(ctx, "com.virtus.remens.LauncherDisguise")
-    pm.setComponentEnabledSetting(dis, if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
-    pm.setComponentEnabledSetting(def, if (on) PackageManager.COMPONENT_ENABLED_STATE_DISABLED else PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+    fun set(name: String, on: Boolean) = pm.setComponentEnabledSetting(ComponentName(ctx, "com.virtus.remens.$name"),
+        if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+    // Önce yenisini aç, sonra eskileri kapat (simgesiz kalmasın)
+    val target = when { disguised -> "LauncherDisguise"; male -> "LauncherMale"; else -> "LauncherDefault" }
+    set(target, true)
+    listOf("LauncherDefault", "LauncherMale", "LauncherDisguise").filter { it != target }.forEach { set(it, false) }
 }
 
 /** Alt sayfalar: acil kart, randevular, tahliller, regl kayıtları. */

@@ -3,8 +3,8 @@ package com.virtus.remens.edu
 import com.virtus.remens.data.L
 
 data class GuideItem(val icon: String, val trTitle: String, val trSteps: List<String>, val enTitle: String, val enSteps: List<String>) {
-    val title get() = if (L.en) enTitle else trTitle
-    val steps get() = if (L.en) enSteps else trSteps
+    val title get() = (if (L.en) enTitle else trTitle).replace("ReMeNS", L.brand)
+    val steps get() = (if (L.en) enSteps else trSteps).map { it.replace("ReMeNS", L.brand) }
 }
 
 /** Uygulama içi kullanma kılavuzu: kısa, adım adım. */

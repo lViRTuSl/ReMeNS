@@ -78,12 +78,12 @@ object PdfReport {
         if (e.bloodType.isNotBlank() || e.conditions.isNotBlank()) wr.line(tf("Kan grubu: {0} · Bilinen durumlar: {1}", e.bloodType.ifBlank { "-" }, e.conditions.ifBlank { "-" }))
         wr.space()
 
-        wr.line(t("Döngü özeti"), wr.head)
-        if (info.hasData) {
+        if (s.cycleOn) wr.line(t("Döngü özeti"), wr.head)
+        if (!s.cycleOn) { } else if (info.hasData) {
             wr.line(tf("Ortalama döngü: {0} gün (±{1}) · Ortalama regl: {2} gün · Kayıtlı döngü: {3}", "%.1f".format(info.avgCycle), "%.1f".format(info.sd), info.avgPeriod, info.cycleLengths.size))
             wr.line(tf("Son regl başlangıcı: {0} · Tahmini sonraki: {1} (±{2} gün) · Ovulasyon: {3} ({4})", info.lastStart, info.nextStart, info.rangeDays, info.ovulation, com.virtus.remens.data.L.t(info.ovulationSource)))
         } else wr.line(t("Döngü verisi yok."))
-        val periods = d.periods.filter { !LocalDate.parse(it.start).isBefore(from) }.sortedBy { it.start }
+        val periods = if (!s.cycleOn) emptyList() else d.periods.filter { !LocalDate.parse(it.start).isBefore(from) }.sortedBy { it.start }
         if (periods.isNotEmpty()) {
             wr.space(4f)
             wr.line(t("Regl kayıtları (başlangıç → bitiş, süre, döngü):"), wr.body)

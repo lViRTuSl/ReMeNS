@@ -6,6 +6,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,7 +49,11 @@ private enum class Contra(val label: String) { NONE(t("Yok / diğer")), PILL(t("
 
 @Composable
 fun Onboarding() {
-    var step by remember { mutableIntStateOf(0) }
+    var pos by remember { mutableIntStateOf(0) }
+    var male by remember { mutableStateOf<Boolean?>(null) }
+    // -1: cinsiyet, 0: hoş geldin, 1: hedef, 2: son regl, 3: doğum kontrol + alerji, 4: modüller, 5: düzen
+    val steps = if (male == true) listOf(-1, 0, 3, 4, 5) else listOf(-1, 0, 1, 2, 3, 4, 5)
+    val step = steps[pos.coerceIn(0, steps.size - 1)]
     var name by remember { mutableStateOf("") }
     var birth by remember { mutableStateOf("") }
     var goal by remember { mutableStateOf(Goal.TRACK) }
@@ -64,8 +70,9 @@ fun Onboarding() {
     var sleep by remember { mutableStateOf("23:00") }
     var pin by remember { mutableStateOf("") }
     var allergies by remember { mutableStateOf("") }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val total = 6
+    val total = steps.size
 
     fun finish() {
         val today = LocalDate.now()
@@ -94,6 +101,7 @@ fun Onboarding() {
         Repo.update { d ->
             d.copy(
                 settings = d.settings.copy(
+                    gender = if (male == true) "male" else "female", cycleOn = male != true,
                     onboarded = true, name = name.trim(), birthYear = birth.toIntOrNull() ?: 0, goal = goal,
                     avgCycle = cycle, avgPeriod = period, modules = modules, wake = wake, sleep = sleep,
                     pinHash = if (pin.length >= 4) Crypto.hashPin(pin, salt) else "", pinSalt = if (pin.length >= 4) salt else "",
@@ -109,10 +117,35 @@ fun Onboarding() {
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)) {
-        LinearProgressIndicator(progress = { (step + 1) / total.toFloat() }, modifier = Modifier.fillMaxWidth())
+        LinearProgressIndicator(progress = { (pos + 1) / total.toFloat() }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (step) {
+                -1 -> {
+                    Text(t("Uygulamayı kim kullanacak?"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(t("Seçimine göre uygulamanın adı, simgesi ve özellikleri ayarlanır. Daha sonra Ayarlar'dan değiştirebilirsin."))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        listOf(false to Pair("💗", t("Kadın")), true to Pair("💙", t("Erkek"))).forEach { (isMale, p) ->
+                            val col = if (isMale) androidx.compose.ui.graphics.Color(0xFF1E88E5) else androidx.compose.ui.graphics.Color(0xFFD81B60)
+                            androidx.compose.material3.Card(
+                                Modifier.weight(1f).height(170.dp).clickable {
+                                    male = isMale
+                                    Repo.update { d -> d.copy(settings = d.settings.copy(gender = if (isMale) "male" else "female", theme = if (isMale) "ocean" else d.settings.theme.let { th -> if (th == "ocean") "rose" else th })) }
+                                },
+                                shape = MaterialTheme.shapes.extraLarge,
+                                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = if (male == isMale) col else col.copy(alpha = 0.12f))
+                            ) {
+                                Column(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                    Text(p.first, style = MaterialTheme.typography.displaySmall)
+                                    Text(p.second, style = MaterialTheme.typography.titleLarge, color = if (male == isMale) androidx.compose.ui.graphics.Color.White else col)
+                                    Text(if (isMale) "ReMaNS" else "ReMeNS", style = MaterialTheme.typography.labelLarge, color = if (male == isMale) androidx.compose.ui.graphics.Color.White else col)
+                                }
+                            }
+                        }
+                    }
+                    Text(if (male == true) t("Erkek modunda regl takibi kapalı gelir; ilaç, takviye, su, egzersiz ve sağlık takibi açıktır. İstersen Ayarlar'dan döngü takibini açabilirsin.")
+                         else t("Kadın modunda regl, döngü, gebelik ve menopoz dahil tüm özellikler açıktır."), style = MaterialTheme.typography.bodySmall)
+                }
                 0 -> {
                     Text(t("ReMeNS'e hoş geldin"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text(t("Döngü, ilaç, takviye ve sağlık takibin tek yerde. Tüm verin şifrelenerek yalnızca bu cihazda saklanır; hesap gerekmez."))
@@ -141,9 +174,11 @@ fun Onboarding() {
                     }
                 }
                 3 -> {
+                    if (male != true) {
                     Text(t("Doğum kontrol yöntemi"), style = MaterialTheme.typography.headlineSmall)
                     SingleChips(Contra.entries.map { it to it.label }, contra) { contra = it }
-                    if (contra != Contra.NONE) {
+                    } else Text(t("Alerjiler"), style = MaterialTheme.typography.headlineSmall)
+                    if (male != true && contra != Contra.NONE) {
                         DateButton(if (contra == Contra.PILL) t("Paket başlangıcı") else t("Son uygulama"), contraStart) { contraStart = it }
                         TimeButton(t("Hatırlatma saati"), contraTime) { contraTime = it }
                     }
@@ -171,18 +206,19 @@ fun Onboarding() {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (step > 0) TextButton(onClick = { step-- }) { Text(t("Geri")) } else Spacer(Modifier)
+            if (pos > 0) TextButton(onClick = { pos-- }) { Text(t("Geri")) } else Spacer(Modifier)
             Row {
-                if (step in 2..4) TextButton(onClick = { step++ }) { Text(t("Atla")) }
+                if (step in 2..4) TextButton(onClick = { pos++ }) { Text(t("Atla")) }
                 Button(
-                    enabled = !(step == 5 && pin.isNotEmpty() && pin.length < 4),
+                    enabled = !(step == 5 && pin.isNotEmpty() && pin.length < 4) && !(step == -1 && male == null),
                     onClick = {
-                        if (step < total - 1) step++ else {
+                        if (pos < total - 1) pos++ else {
+                            setLauncher(ctx, male == true, false)
                             if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             finish()
                         }
                     }
-                ) { Text(if (step < total - 1) t("İleri") else t("Başla")) }
+                ) { Text(if (pos < total - 1) t("İleri") else t("Başla")) }
             }
         }
     }

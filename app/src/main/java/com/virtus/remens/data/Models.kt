@@ -135,7 +135,9 @@ data class Settings(
     val wearSync: Boolean = false,
     val theme: String = "rose",
     val autoUpdate: Boolean = true,
-    val lastUpdateCheck: Long = 0
+    val lastUpdateCheck: Long = 0,
+    val gender: String = "female",
+    val cycleOn: Boolean = true
 ) {
     fun on(t: RType): Boolean = reminders[t] ?: t.defaultOn
     fun has(m: Module): Boolean = m in modules

@@ -25,7 +25,7 @@ fun AnalysisScreen(data: AppData, modifier: Modifier) {
     val s = data.settings
     val today = info.today
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Section(t("Döngü özeti")) {
+        if (s.cycleOn) Section(t("Döngü özeti")) {
             if (!info.hasData) Text(t("Analiz için regl kayıtlarını gir."))
             else {
                 Kv(t("Ortalama döngü"), tf("{0} gün", "%.1f".format(info.avgCycle)))
@@ -36,16 +36,16 @@ fun AnalysisScreen(data: AppData, modifier: Modifier) {
                 Kv(t("Ovulasyon kaynağı"), com.virtus.remens.data.L.t(info.ovulationSource))
             }
         }
-        Section(t("Döngü süreleri (son 12)")) {
+        if (s.cycleOn) Section(t("Döngü süreleri (son 12)")) {
             val l = info.cycleLengths.takeLast(12)
             BarChart(l.map { it.toFloat() }, l.map { "${it}" }, Pal.period, band = 21f..35f, highlight = { it < 21f || it > 35f })
             Text(t("Yeşil bant 21–35 gün olağan aralığı gösterir; turuncu çubuklar aralık dışıdır."), style = MaterialTheme.typography.bodySmall)
         }
-        Section(t("Regl süreleri")) {
+        if (s.cycleOn) Section(t("Regl süreleri")) {
             val p = info.periodLengths
             BarChart(p.map { it.toFloat() }, p.map { "${it}" }, Pal.periodSoft.copy(alpha = 0.9f), band = 2f..7f, highlight = { it > 7f })
         }
-        Section(t("Döngü gününe göre ortalama ağrı")) {
+        if (s.cycleOn) Section(t("Döngü gününe göre ortalama ağrı")) {
             val pain = remember(data) { CycleEngine.painByCycleDay(data, 30) }
             if (pain.all { it == 0f }) Text(t("Ağrı kaydı yok.")) else {
                 BarChart(pain, (1..30).map { if (it % 5 == 1) "${it}" else "" }, Pal.luteal)
@@ -54,14 +54,14 @@ fun AnalysisScreen(data: AppData, modifier: Modifier) {
             }
         }
         val lastStart = info.lastStart
-        if (lastStart != null) Section(t("Bazal ateş (bu döngü)")) {
+        if (s.cycleOn && lastStart != null) Section(t("Bazal ateş (bu döngü)")) {
             val days = CycleEngine.between(lastStart, today) + 1
             val temps = (0 until days.coerceAtMost(45)).map { data.logs[lastStart.plusDays(it.toLong()).toString()]?.bbt?.toFloat() }
             val ovIdx = if (info.ovulationSource != "Takvim") CycleEngine.between(lastStart, info.ovulation) else null
             LineChart(temps, Pal.ovulation, marker = ovIdx)
             Text(t("Dikey çizgi tespit edilen ovulasyon günüdür. Her sabah kalkmadan aynı saatte ölçüm önerilir."), style = MaterialTheme.typography.bodySmall)
         }
-        Section(t("Kişisel kalıplar")) {
+        if (s.cycleOn) Section(t("Kişisel kalıplar")) {
             val ins = remember(data) { CycleEngine.insights(data, info) }
             if (ins.isEmpty()) Text(t("Kalıp bulmak için birkaç döngü boyunca günlük kayıt gerekiyor."))
             ins.forEach { Text("• ${it}") }

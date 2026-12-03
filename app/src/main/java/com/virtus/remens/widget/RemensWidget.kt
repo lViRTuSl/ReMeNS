@@ -27,6 +27,7 @@ class RemensWidget : AppWidgetProvider() {
             if (ids.isEmpty()) return
             val d = Repo.data.value
             val v = RemoteViews(ctx.packageName, R.layout.widget_remens)
+            v.setTextViewText(R.id.w_title, com.virtus.remens.data.L.brand)
             if (!d.settings.onboarded || d.settings.pinHash.isNotEmpty() && d.settings.discreet) {
                 v.setTextViewText(R.id.w_main, if (d.settings.onboarded) t("Gizli") else t("Kurulumu tamamla"))
                 v.setTextViewText(R.id.w_phase, "")
@@ -34,6 +35,7 @@ class RemensWidget : AppWidgetProvider() {
             } else {
                 val info = CycleEngine.analyze(d)
                 val main = when {
+                    !d.settings.cycleOn -> MedEngine.plan(d, info, info.today).let { p -> if (p.isEmpty()) t("Sağlıklı günler") else tf("İlaç: {0} / {1}", p.count { it.event?.status == DoseStatus.TAKEN }, p.size) }
                     d.settings.goal == Goal.PREGNANT -> CycleEngine.pregnancyWeek(d)?.let { tf("{0}. hafta", it.first) } ?: t("Gebelik")
                     !info.hasData -> t("Veri yok")
                     info.inPeriod -> tf("Regl {0}. gün", info.periodDay)
@@ -41,7 +43,7 @@ class RemensWidget : AppWidgetProvider() {
                     else -> tf("Regle {0} gün", info.daysUntil)
                 }
                 v.setTextViewText(R.id.w_main, main)
-                v.setTextViewText(R.id.w_phase, if (info.hasData) tf("{0} · {1}. gün", info.phase.label, info.cycleDay) else "")
+                v.setTextViewText(R.id.w_phase, if (info.hasData && d.settings.cycleOn) tf("{0} · {1}. gün", info.phase.label, info.cycleDay) else "")
                 val plan = MedEngine.plan(d, info, info.today)
                 val taken = plan.count { it.event?.status == DoseStatus.TAKEN }
                 v.setTextViewText(R.id.w_meds, if (plan.isEmpty()) "" else tf("İlaç: {0} / {1}", taken, plan.size))

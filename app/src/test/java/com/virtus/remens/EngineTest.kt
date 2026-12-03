@@ -97,6 +97,17 @@ class EngineTest {
         assertEquals(listOf("2026-03-01", "2026-03-30"), Importer.parse(csv).map { it.start })
     }
 
+    @Test fun maleMode() {
+        val d = base().copy(settings = Settings(onboarded = true, gender = "male", cycleOn = false, lang = "tr"))
+        val info = CycleEngine.analyze(d, today)
+        assertTrue(CycleEngine.alerts(d, info).none { it.key.startsWith("pain-") || it.key.startsWith("late-") })
+        L.apply(d.settings)
+        assertEquals("ReMaNS", L.brand)
+        assertEquals("ReMaNS Sağlık Raporu", L.t("ReMeNS Sağlık Raporu"))
+        L.apply(Settings(lang = "tr"))
+        assertEquals("ReMeNS", L.brand)
+    }
+
     @Test fun english() {
         L.apply("en")
         assertEquals("Menstrual phase", Phase.MENSTRUAL.label)

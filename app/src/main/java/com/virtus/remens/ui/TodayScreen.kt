@@ -77,7 +77,22 @@ fun TodayScreen(data: AppData, nav: Nav, modifier: Modifier) {
             }
         }
         item {
-            if (s.goal == Goal.PREGNANT) {
+            if (!s.cycleOn) {
+                // Döngü takibi kapalı (ör. erkek modu): sağlık özeti kartı
+                val hero = LocalHeroColors.current
+                val taken = plan.count { it.event?.status == DoseStatus.TAKEN }
+                androidx.compose.material3.Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), shape = MaterialTheme.shapes.extraLarge,
+                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)) {
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides androidx.compose.ui.graphics.Color.White) {
+                        Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.linearGradient(hero)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(t("Bugünkü sağlık özetin"), style = MaterialTheme.typography.titleLarge)
+                            Text("💊 " + if (plan.isEmpty()) t("Planlı ilaç yok") else tf("İlaç: {0} / {1} alındı", taken, plan.size), style = MaterialTheme.typography.titleMedium)
+                            if (s.has(Module.WATER)) Text("💧 " + tf("{0} / {1} ml", log?.waterMl ?: 0, s.waterGoal), style = MaterialTheme.typography.titleMedium)
+                            if ((log?.steps ?: 0) > 0 || (log?.exerciseMin ?: 0) > 0) Text("🏃 " + tf("{0} dk egzersiz", log?.exerciseMin ?: 0) + if ((log?.steps ?: 0) > 0) " · " + tf("{0} adım", log?.steps) else "", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            } else if (s.goal == Goal.PREGNANT) {
                 val w = CycleEngine.pregnancyWeek(data)
                 Section(t("Gebelik"), accent = Pal.luteal) {
                     if (w == null) Text(t("Son adet tarihini Ben > Profil bölümünden gir."))
@@ -123,11 +138,11 @@ fun TodayScreen(data: AppData, nav: Nav, modifier: Modifier) {
         }
         item {
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (s.goal != Goal.PREGNANT) {
+                if (s.cycleOn && s.goal != Goal.PREGNANT) {
                     if (info.inPeriod) FilledTonalButton(onClick = { Actions.endPeriod(today) }) { Text(t("Regl bitti")) }
                     else Button(onClick = { Actions.startPeriod(today) }) { Text(t("Regl başladı")) }
                 }
-                if (info.inPeriod && s.on(RType.TAMPON)) FilledTonalButton(onClick = { Actions.tamponNow() }) { Text(t("Ped/tampon taktım")) }
+                if (s.cycleOn && info.inPeriod && s.on(RType.TAMPON)) FilledTonalButton(onClick = { Actions.tamponNow() }) { Text(t("Ped/tampon taktım")) }
                 FilledTonalButton(onClick = { nav.push(Route.Log(today.toString())) }) { Text(if (log == null) t("Bugünü kaydet") else t("Kaydı düzenle")) }
                 AssistChip(onClick = { nav.push(Route.Sub("assistant")) }, label = { Text(t("Asistana sor")) })
                 AssistChip(onClick = { nav.push(Route.Sub("guide")) }, label = { Text("? " + t("Yardım")) })
@@ -135,7 +150,7 @@ fun TodayScreen(data: AppData, nav: Nav, modifier: Modifier) {
         }
         alerts.forEach { a -> item { AlertCard(a.level, a.title, a.text) } }
         medWarn.forEach { w -> item { AlertCard(w.level, w.title, w.text) } }
-        if (info.hasData && s.goal != Goal.PREGNANT) item {
+        if (s.cycleOn && info.hasData && s.goal != Goal.PREGNANT) item {
             val ph = info.phase
             Section(ph.label, accent = phaseColor(ph)) {
                 Text(ph.tip, style = MaterialTheme.typography.bodyMedium)
@@ -148,7 +163,7 @@ fun TodayScreen(data: AppData, nav: Nav, modifier: Modifier) {
                 }
             }
         }
-        if (forecast.isNotEmpty()) item {
+        if (s.cycleOn && forecast.isNotEmpty()) item {
             Section(t("Yarın için tahmin")) {
                 Text(forecast.joinToString(" · ") { "${com.virtus.remens.data.L.t(it.first)} %${it.second}" })
                 Text(t("Geçmiş döngülerindeki kayıtlarına göre hesaplandı."), style = MaterialTheme.typography.bodySmall)

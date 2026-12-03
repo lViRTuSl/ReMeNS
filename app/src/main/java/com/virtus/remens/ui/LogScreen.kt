@@ -71,7 +71,7 @@ fun LogScreen(data: AppData, date: LocalDate, nav: Nav) {
         BackBar(date.long(), nav.pop) { TextButton(onClick = { save() }) { Text(t("Kaydet")) } }
     }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState())) {
-            Section(t("Kanama")) {
+            if (s.cycleOn) Section(t("Kanama")) {
                 SingleChips((0..5).map { it to flowLabel(it).replaceFirstChar { c -> c.uppercase() } }, l.flow) { l = l.copy(flow = it) }
                 Stepper(t("Kullanılan ped/tampon"), l.pads, 0..30) { l = l.copy(pads = it) }
                 Text(t("Saatte 1'den fazla ped dolduruyorsan \"Çok yoğun\" seç."), style = MaterialTheme.typography.bodySmall)
@@ -86,7 +86,7 @@ fun LogScreen(data: AppData, date: LocalDate, nav: Nav) {
                 Stepper(t("Stres"), l.stress, 0..5) { l = l.copy(stress = it) }
                 Stepper(t("Enerji"), l.energy, 0..5) { l = l.copy(energy = it) }
             }
-            if (!teen && s.goal != Goal.PREGNANT) Section(t("Doğurganlık işaretleri")) {
+            if (s.cycleOn && !teen && s.goal != Goal.PREGNANT) Section(t("Doğurganlık işaretleri")) {
                 Text(t("Servikal mukus"))
                 SingleChips(listOf(0 to t("Yok"), 1 to t("Kuru"), 2 to t("Yapışkan"), 3 to t("Kremsi"), 4 to t("Sulu"), 5 to t("Yumurta akı")), l.mucus) { l = l.copy(mucus = it) }
                 NumField(t("Bazal vücut sıcaklığı (°C)"), bbt, Modifier.fillMaxWidth()) { bbt = it }
@@ -95,7 +95,7 @@ fun LogScreen(data: AppData, date: LocalDate, nav: Nav) {
                 Text(t("Gebelik testi"))
                 SingleChips(listOf(0 to t("Yapılmadı"), 1 to t("Negatif"), 2 to t("Pozitif")), l.pregTest) { l = l.copy(pregTest = it) }
             }
-            if (!teen) Section(t("Cinsel aktivite")) {
+            if (s.cycleOn && !teen) Section(t("Cinsel aktivite")) {
                 SingleChips(listOf(0 to t("Yok"), 1 to t("Korunmalı"), 2 to t("Korunmasız")), l.sex) { l = l.copy(sex = it) }
             }
             Section(t("Yaşam")) {

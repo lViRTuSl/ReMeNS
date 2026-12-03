@@ -123,7 +123,7 @@ object Checks {
         var id = Scheduler.offset(pid) + 200
         fun n(ch: String, title: String, text: String, tab: Int = 0) = Notifier.show(ctx, id++, ch, title, text, tab = tab, pid = pid)
 
-        if (info.hasData && s.goal != Goal.PREGNANT) {
+        if (s.cycleOn && info.hasData && s.goal != Goal.PREGNANT) {
             if (s.on(RType.PERIOD_SOON) && info.daysUntil == s.periodSoonDays && !info.inPeriod)
                 n(Notifier.CH_CYCLE, tf("Reglin {0} gün sonra bekleniyor", s.periodSoonDays), t("Çantana ped/tampon ve ağrı kesicini koymayı unutma."))
             if (s.on(RType.PERIOD_START_ASK) && info.daysUntil == 0 && !info.inPeriod)
@@ -152,7 +152,8 @@ object Checks {
         if (s.on(RType.SCREENING) && today.dayOfMonth == 1) {
             val last = s.lastGyneco.takeIf { it.isNotBlank() }?.let { LocalDate.parse(it) }
             if (last == null || last.plusYears(1).isBefore(today))
-                n(Notifier.CH_CYCLE, t("Yıllık jinekolog kontrolü"), t("Son kontrolünün üzerinden 1 yıl geçti ya da tarih girilmedi. Randevu almayı düşün."), 4)
+                n(Notifier.CH_CYCLE, if (s.gender == "male") t("Yıllık sağlık kontrolü") else t("Yıllık jinekolog kontrolü"),
+                    t("Son kontrolünün üzerinden 1 yıl geçti ya da tarih girilmedi. Randevu almayı düşün."), 4)
         }
         if (s.on(RType.STOCK)) d.meds.filter { it.active }.forEach { m ->
             val left = MedEngine.stockDaysLeft(m, info)

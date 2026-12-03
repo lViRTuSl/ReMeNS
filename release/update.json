@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "2.5.0",
+  "versionCode": 8,
+  "versionName": "2.6.0",
   "apk": "ReMeNS.apk",
-  "notes": "İlaç kutusu fotoğrafı: otomatik kırpılır, barkod ve ilaç adı tanınıp form otomatik doldurulur. Fotoğraf uygulamada şifreli saklanır; hatırlatmada fotoğraflı ekran ve bildirim gösterilir. İlaç silinince fotoğrafı da silinir.",
-  "notesEn": "Medicine box photo: auto-cropped, barcode and name recognised and the form filled automatically. Photos are stored encrypted in the app; reminders show a full-screen card and notification with the photo. Deleting a medicine deletes its photo."
+  "notes": "Kadın / erkek kullanıcı seçimi: erkek modunda uygulama ReMaNS adı ve mavi damla simgesiyle, regl takibi kapalı olarak çalışır (Ayarlar'dan açılabilir). Kadın modunda ReMeNS ve pembe damla ile tüm özellikler açık.",
+  "notesEn": "Woman / man selection: in men's mode the app runs as ReMaNS with a blue drop icon and period tracking off (can be enabled in Settings). Women's mode keeps ReMeNS, the pink drop and all features."
 }

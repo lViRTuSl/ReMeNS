@@ -224,6 +224,8 @@ fun AppRoot(data: AppData, initialTab: Int) {
                         t("İlaçlar") to Icons.Default.Medication, t("Analiz") to Icons.Default.BarChart, t("Ben") to Icons.Default.Person
                     )
                     items.forEachIndexed { i, (label, icon) ->
+                        // Döngü takibi kapalıyken Takvim sekmesi gizlenir
+                        if (i == 1 && !data.settings.cycleOn) return@forEachIndexed
                         NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(icon, label) }, label = { Text(label) })
                     }
                 }
@@ -236,6 +238,7 @@ fun AppRoot(data: AppData, initialTab: Int) {
             }
         ) { pad ->
             val m = Modifier.padding(pad)
+            if (tab == 1 && !data.settings.cycleOn) tab = 0
             when (tab) {
                 0 -> TodayScreen(data, nav, m)
                 1 -> CalendarScreen(data, nav, m)

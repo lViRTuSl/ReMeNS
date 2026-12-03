@@ -327,7 +327,8 @@ object CycleEngine {
             if ((low != null && r.value < low) || (high != null && r.value > high))
                 out += Alert("lab-${r.id}", 1, tf("{0} referans dışı", r.name), tf("{0} {1} (referans {2}–{3}). Sonucu hekiminle değerlendir.", r.value, r.unit, low ?: "-", high ?: "-"))
         }
-        return out.sortedByDescending { it.level }
+        val res = if (s.cycleOn) out else out.filter { it.key.startsWith("bp-") || it.key.startsWith("fever-") || it.key.startsWith("lab-") }
+        return res.sortedByDescending { it.level }
     }
 
     /** Kişisel kalıplar (korelasyon cümleleri). */

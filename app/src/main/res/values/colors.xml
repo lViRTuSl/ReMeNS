@@ -2,6 +2,7 @@
 <resources>
     <color name="rose">#D6336C</color>
     <color name="rose_dark">#A61E4D</color>
+    <color name="blue_male">#1E88E5</color>
     <color name="teal">#2B9A8F</color>
     <color name="white">#FFFFFF</color>
     <color name="disguise_bg">#5C6BC0</color>

@@ -262,7 +262,8 @@ fun ImportScreen(data: AppData) {
 fun EduScreen() {
     var open by remember { mutableStateOf<String?>(null) }
     Column {
-        Edu.articles.forEach { a ->
+        val cyc = Repo.data.value.settings.cycleOn
+        Edu.articles.filter { cyc || it.id in setOf("antibiotic", "exercise") }.forEach { a ->
             Section(a.title) {
                 if (open == a.id) Text(a.body)
                 TextButton(onClick = { open = if (open == a.id) null else a.id }) { Text(if (open == a.id) t("Kapat") else t("Oku")) }
@@ -278,6 +279,7 @@ fun PartnerSection(data: AppData) {
     val ctx = LocalContext.current
     val s = data.settings
     val opts = listOf("period" to t("Regl tahmini"), "phase" to t("Faz ve öneri"), "mood" to t("Bugünkü ruh hali"), "pain" to t("Bugünkü ağrı"), "meds" to t("İlaç uyumu"), "pregnancy" to t("Gebelik haftası"))
+        .filter { s.cycleOn || it.first in setOf("mood", "pain", "meds") }
     Section(t("Partner / aile ile paylaş")) {
         Text(t("Seçtiğin bilgilerden kısa bir özet oluşturur ve istediğin mesajlaşma uygulamasıyla gönderir. Sunucu kullanılmaz; ne paylaşılacağını sen seçersin."), style = MaterialTheme.typography.bodySmall)
         MultiChips(opts.map { it.second }, opts.filter { it.first in s.partnerFields }.map { it.second }.toSet()) { sel ->
@@ -327,7 +329,8 @@ fun GuideScreen() {
     var open by remember { mutableStateOf<Int?>(0) }
     Column {
         Text(t("Bir konuya dokun, adımları gör."), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
-        com.virtus.remens.edu.Guide.items.forEachIndexed { i, g ->
+        val cyc = Repo.data.value.settings.cycleOn
+        com.virtus.remens.edu.Guide.items.filter { cyc || it.icon !in setOf("🩸", "🔮") }.forEachIndexed { i, g ->
             Card(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { open = if (open == i) null else i },
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)

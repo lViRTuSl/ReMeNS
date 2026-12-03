@@ -40,5 +40,6 @@ for r in rows:
     seen.add(b)
     out.append("\t".join([b, name, cell(r, ing), cell(r, co), cell(r, atc)]))
 if len(out) < 1000: sys.exit(f"çok az kayıt: {len(out)}")
+import os; os.makedirs("data", exist_ok=True)
 open("data/ilac_listesi.tsv", "w", encoding="utf-8").write("\n".join(out) + "\n")
 print(len(out), "kayıt yazıldı")

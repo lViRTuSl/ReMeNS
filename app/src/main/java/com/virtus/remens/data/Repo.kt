@@ -134,11 +134,34 @@ object Repo {
     }
 
     // ---- Yedek ----
-    fun exportBackup(password: String): ByteArray =
-        Crypto.encryptWithPassword(json.encodeToString(AppData.serializer(), _data.value).toByteArray(), password)
+    /** Yedek paketi: veriler + ilaç kutusu fotoğrafları (Base64 JPEG). */
+    private fun bundle(d: AppData): ByteArray {
+        val photos = kotlinx.serialization.json.buildJsonObject {
+            d.meds.forEach { m ->
+                MedPhoto.rawBytes(ctx, m.id)?.let { put(m.id, kotlinx.serialization.json.JsonPrimitive(android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP))) }
+            }
+        }
+        val root = kotlinx.serialization.json.buildJsonObject {
+            put("bundle", kotlinx.serialization.json.JsonPrimitive(2))
+            put("data", json.encodeToJsonElement(AppData.serializer(), d))
+            put("photos", photos)
+        }
+        return root.toString().toByteArray()
+    }
 
+    fun exportBackup(password: String): ByteArray = Crypto.encryptWithPassword(bundle(_data.value), password)
+
+    /** Eski (yalnız veri) ve yeni (veri + fotoğraf) yedekleri okur. */
     fun importBackup(bytes: ByteArray, password: String) {
-        val d = json.decodeFromString(AppData.serializer(), Crypto.decryptWithPassword(bytes, password).decodeToString())
+        val text = Crypto.decryptWithPassword(bytes, password).decodeToString()
+        val el = json.parseToJsonElement(text) as kotlinx.serialization.json.JsonObject
+        val d: AppData
+        if (el.containsKey("bundle")) {
+            d = json.decodeFromJsonElement(AppData.serializer(), el["data"]!!)
+            (el["photos"] as? kotlinx.serialization.json.JsonObject)?.forEach { (id, v) ->
+                runCatching { MedPhoto.saveRaw(ctx, id, android.util.Base64.decode((v as kotlinx.serialization.json.JsonPrimitive).content, android.util.Base64.NO_WRAP)) }
+            }
+        } else d = json.decodeFromJsonElement(AppData.serializer(), el)
         update { d }
     }
 
@@ -148,7 +171,7 @@ object Repo {
         val s = d.settings
         if (s.autoBackupUri.isBlank() || s.autoBackupPw.length < 6) return false
         return try {
-            val bytes = Crypto.encryptWithPassword(json.encodeToString(AppData.serializer(), d).toByteArray(), s.autoBackupPw)
+            val bytes = Crypto.encryptWithPassword(bundle(d), s.autoBackupPw)
             c.contentResolver.openOutputStream(Uri.parse(s.autoBackupUri), "wt")?.use { it.write(bytes) } ?: return false
             updateOf(id) { it.copy(settings = it.settings.copy(lastAutoBackup = System.currentTimeMillis())) }
             true

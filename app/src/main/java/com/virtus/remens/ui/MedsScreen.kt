@@ -329,7 +329,7 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
     var autoFilled by remember { mutableStateOf("") }
     fun apply(c: com.virtus.remens.scan.DrugCandidate, keepList: Boolean = false) {
         m = m.copy(name = c.name, ingredient = c.ingredient.ifBlank { m.ingredient }, strength = c.strength.ifBlank { m.strength },
-            form = c.form.ifBlank { m.form }, category = c.category ?: m.category)
+            form = c.form.ifBlank { m.form }, category = c.category ?: m.category, atc = c.atc.ifBlank { m.atc })
         if (keepList) autoFilled = c.source else { lookupCode = null; candidates = emptyList(); autoFilled = "" }
     }
     /** Barkoddan arama; auto=true ise en iyi sonuç forma otomatik doldurulur. */

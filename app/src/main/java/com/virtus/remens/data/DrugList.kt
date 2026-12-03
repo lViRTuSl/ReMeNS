@@ -124,6 +124,19 @@ object DrugList {
         runCatching { update(ctx) }
     }
 
+    /** İlacın ATC kodunu barkod, tam ad veya etkin maddeden bulur (yoksa boş). */
+    fun findAtc(ctx: Context, name: String, ingredient: String, barcode: String): String {
+        val m = load(ctx)
+        if (barcode.isNotBlank()) byBarcode(ctx, barcode)?.atc?.takeIf { it.isNotBlank() }?.let { return it }
+        val tr = java.util.Locale.forLanguageTag("tr-TR")
+        val n = name.uppercase(tr).trim()
+        if (n.length >= 3) m.values.firstOrNull { it.name.uppercase(tr) == n }?.atc?.takeIf { it.isNotBlank() }?.let { return it }
+        val ing = ingredient.lowercase(tr).trim()
+        if (ing.length >= 4) m.values.firstOrNull { it.ingredient.lowercase(tr) == ing && it.atc.isNotBlank() }?.let { return it.atc }
+        if (n.length >= 4) m.values.firstOrNull { it.name.uppercase(tr).startsWith(n.substringBefore(' ') + " ") && it.atc.isNotBlank() }?.let { return it.atc }
+        return ""
+    }
+
     /** ATC koduna göre kategori. */
     fun categoryOf(atc: String): MedCategory? {
         val a = atc.uppercase()

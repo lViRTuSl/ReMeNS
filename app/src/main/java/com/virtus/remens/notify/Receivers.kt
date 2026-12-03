@@ -149,11 +149,15 @@ object Checks {
             if (s.on(RType.SCREENING) && info.cycleDay == 5)
                 n(Notifier.CH_CYCLE, t("Aylık meme kendi muayenesi"), t("Regl başlangıcından sonraki bu günler muayene için uygundur. Değişiklik fark edersen hekime başvur."))
         }
-        if (s.on(RType.SCREENING) && today.dayOfMonth == 1) {
+        if (s.on(RType.SCREENING) && s.gender != "male" && today.dayOfMonth == 1) {
             val last = s.lastGyneco.takeIf { it.isNotBlank() }?.let { LocalDate.parse(it) }
             if (last == null || last.plusYears(1).isBefore(today))
                 n(Notifier.CH_CYCLE, if (s.gender == "male") t("Yıllık sağlık kontrolü") else t("Yıllık jinekolog kontrolü"),
                     t("Son kontrolünün üzerinden 1 yıl geçti ya da tarih girilmedi. Randevu almayı düşün."), 4)
+        }
+        if (s.on(RType.SCREENING) && s.gender == "male" && today.dayOfMonth == 1) {
+            val due = com.virtus.remens.domain.Screenings.status(s, today).filter { it.due }
+            if (due.isNotEmpty()) n(Notifier.CH_CYCLE, t("Sağlık taraması zamanı"), due.joinToString { it.s.title } + ". " + t("Ben > Sağlık taramaları bölümünden işaretleyebilirsin."), 4)
         }
         if (s.on(RType.STOCK)) d.meds.filter { it.active }.forEach { m ->
             val left = MedEngine.stockDaysLeft(m, info)

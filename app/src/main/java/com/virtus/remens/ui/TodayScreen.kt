@@ -148,6 +148,13 @@ fun TodayScreen(data: AppData, nav: Nav, modifier: Modifier) {
                 AssistChip(onClick = { nav.push(Route.Sub("guide")) }, label = { Text("? " + t("Yardım")) })
             }
         }
+        val dueScreens = com.virtus.remens.domain.Screenings.status(s).filter { it.due }
+        if (dueScreens.isNotEmpty()) item {
+            Section("🩺 " + t("Sağlık taraması zamanı"), accent = Pal.warn) {
+                Text(dueScreens.joinToString { it.s.title })
+                TextButton(onClick = { nav.push(Route.Sub("screening")) }) { Text(t("Taramaları gör")) }
+            }
+        }
         alerts.forEach { a -> item { AlertCard(a.level, a.title, a.text) } }
         medWarn.forEach { w -> item { AlertCard(w.level, w.title, w.text) } }
         if (s.cycleOn && info.hasData && s.goal != Goal.PREGNANT) item {

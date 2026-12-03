@@ -142,6 +142,7 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
         UpdateSection(data)
         Section(t("Sağlık kayıtları")) {
             listOf("emergency" to t("Acil durum kartı"), "appointments" to t("Doktor ve randevular"), "labs" to t("Tahliller"), "periods" to t("Regl kayıtlarını düzenle"), "import" to t("Başka uygulamadan içe aktar"))
+                .let { l -> if (s.gender == "male") listOf("screening" to t("Sağlık taramaları")) + l.filter { it.first != "periods" || s.cycleOn } else l }
                 .forEach { (k, label) -> Text(label, Modifier.fillMaxWidth().clickable { nav.push(Route.Sub(k)) }.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.primary) }
         }
 
@@ -224,7 +225,7 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
         }
 
         Section(t("Hakkında")) {
-            Text(t("ReMeNS 2.6 · ViRTuS"), fontWeight = FontWeight.Medium)
+            Text(t("ReMeNS 2.7 · ViRTuS"), fontWeight = FontWeight.Medium)
             Text(DISCLAIMER, style = MaterialTheme.typography.bodySmall)
             Text(t("KVKK: Sağlık verilerin özel nitelikli kişisel veridir. ReMeNS verileri yalnızca cihazında, şifreli olarak saklar; sunucuya göndermez, reklam veya analiz SDK'sı içermez. Verilerini istediğin an yedekleyebilir veya kalıcı olarak silebilirsin."),
                 style = MaterialTheme.typography.bodySmall)
@@ -310,7 +311,7 @@ fun setLauncher(ctx: Context, male: Boolean, disguised: Boolean) {
 fun SubScreen(data: AppData, name: String, nav: Nav) {
     val title = when (name) {
         "emergency" -> t("Acil durum kartı"); "appointments" -> t("Doktor ve randevular"); "labs" -> t("Tahliller")
-        "assistant" -> t("Asistan"); "edu" -> t("Bilgi kütüphanesi"); "guide" -> t("Kullanma kılavuzu"); "import" -> t("İçe aktar"); else -> t("Regl kayıtları")
+        "assistant" -> t("Asistan"); "edu" -> t("Bilgi kütüphanesi"); "guide" -> t("Kullanma kılavuzu"); "screening" -> t("Sağlık taramaları"); "import" -> t("İçe aktar"); else -> t("Regl kayıtları")
     }
     Scaffold(topBar = { BackBar(title, nav.pop) }) { pad ->
         if (name == "assistant") Column(Modifier.padding(pad)) { AssistantScreen(data) }
@@ -318,6 +319,7 @@ fun SubScreen(data: AppData, name: String, nav: Nav) {
             when (name) {
                 "edu" -> EduScreen()
                 "guide" -> GuideScreen()
+                "screening" -> ScreeningScreen(data)
                 "import" -> ImportScreen(data)
                 "emergency" -> EmergencyEditor(data)
                 "appointments" -> AppointmentsEditor(data)

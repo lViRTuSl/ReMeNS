@@ -34,6 +34,15 @@ object MedPhoto {
         } catch (e: Exception) { null }
     }
 
+    /** Yedek için çözülmüş JPEG baytları. */
+    fun rawBytes(ctx: Context, medId: String): ByteArray? =
+        file(ctx, medId).takeIf { it.exists() }?.let { runCatching { Crypto.decrypt(it.readBytes()) }.getOrNull() }
+
+    fun saveRaw(ctx: Context, medId: String, jpeg: ByteArray) {
+        file(ctx, medId).writeBytes(Crypto.encrypt(jpeg))
+        cache.remove(medId)
+    }
+
     fun delete(ctx: Context, medId: String) {
         cache.remove(medId)
         file(ctx, medId).delete()

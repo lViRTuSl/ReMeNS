@@ -88,7 +88,13 @@ object Actions {
         d.copy(meds = meds, doses = d.doses + DoseEvent(medId = medId, date = now.toLocalDate().toString(), slot = slot, status = DoseStatus.TAKEN))
     }
 
-    fun saveMed(m: Medication, pid: String = Repo.activeId) = Repo.updateOf(pid) { d ->
+    fun saveMed(med: Medication, pid: String = Repo.activeId) {
+        // ATC kodu yoksa TİTCK listesinden bul (etkileşim kontrolü için)
+        val m = if (med.atc.isBlank()) runCatching { med.copy(atc = com.virtus.remens.data.DrugList.findAtc(Repo.appContext, med.name, med.ingredient, med.barcode)) }.getOrDefault(med) else med
+        saveMedData(m, pid)
+    }
+
+    private fun saveMedData(m: Medication, pid: String) = Repo.updateOf(pid) { d ->
         val exists = d.meds.any { it.id == m.id }
         d.copy(meds = if (exists) d.meds.map { if (it.id == m.id) m else it } else d.meds + m)
     }

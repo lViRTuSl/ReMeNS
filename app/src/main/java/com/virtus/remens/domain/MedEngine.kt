@@ -136,7 +136,8 @@ object MedEngine {
     private val PENICILLIN = listOf("amoksisilin", "penisilin", "ampisilin")
 
     private fun Medication.ing(): String = (ingredient.ifBlank { name }).lowercase()
-    private fun Medication.isAny(list: List<String>) = list.any { ing().contains(it) || name.lowercase().contains(it) }
+    private fun Medication.isAny(list: List<String>) = list.any { ing().contains(it) || name.lowercase().contains(it) } ||
+        (list === NSAID && atc.uppercase().let { a -> a.startsWith("M01A") || a.startsWith("N02BA") })
     private fun Medication.isContraceptive() = category == MedCategory.CONTRACEPTIVE
 
     private val NOTE: String get() = com.virtus.remens.data.L.t(" Doktoruna veya eczacına danış.")
@@ -225,7 +226,85 @@ object MedEngine {
         meds.filter { it.category == MedCategory.ANTIBIOTIC && it.courseDays == 0 }.forEach {
             out += MedWarning(1, tf("Kur süresi girilmemiş: {0}", it.name), com.virtus.remens.data.L.t("Antibiyotiğin kaç gün kullanılacağını gir; kalan doz takibi ve bitiş hatırlatması yapılır."))
         }
+        out += atcWarnings(meds, s.goal)
         return out.distinctBy { it.title }.sortedByDescending { it.level }
+    }
+
+    // ---- ATC (Anatomik Terapötik Kimyasal) sınıfına dayalı genişletilmiş kontrol ----
+    private fun Medication.atcIs(vararg p: String): Boolean { val a = atc.uppercase(); return a.isNotBlank() && p.any { a.startsWith(it) } }
+    private fun List<Medication>.withAtc(vararg p: String) = filter { it.atcIs(*p) }
+    private fun names(l: List<Medication>) = l.joinToString { it.name }
+
+    private val ATC_NSAID = arrayOf("M01A", "N02BA")
+    private val ATC_ANTICOAG = arrayOf("B01AA", "B01AE", "B01AF")
+    private val ATC_ANTIPLATELET = arrayOf("B01AC")
+    private val ATC_SEROTONERGIC = arrayOf("N06AB", "N06AX", "N02CC", "N02AX02", "N06AF", "N06AG")
+    private val ATC_QT = arrayOf("J01FA", "J01MA", "A04AA01", "N06AB04", "N06AB10", "N05AH04", "N05AX08", "P01BA01")
+    private val ATC_CHELATED = arrayOf("J01AA", "J01MA", "H03AA", "M05BA")
+    private val ATC_POLYVALENT = arrayOf("A02A", "B03A", "A12AA", "A12CC", "A12CB", "A12AX")
+    private val ATC_HC = arrayOf("G03AA", "G03AB", "G03AC")
+    private val ATC_INDUCER = arrayOf("J04AB02", "N03AF01", "N03AB02", "N03AF02", "N06AX25")
+    private val ATC_BENZO = arrayOf("N05BA", "N05CD", "N05CF")
+    private val ATC_OPIOID = arrayOf("N02A")
+    private val ATC_RAAS = arrayOf("C09A", "C09B", "C09C", "C09D")
+    private val ATC_PREG_X = arrayOf("C09", "C10AA", "D10BA01", "N03AG01", "B01AA", "J01AA", "L01BA01", "L04AX03")
+
+    fun atcWarnings(meds: List<Medication>, goal: Goal): List<MedWarning> {
+        val out = mutableListOf<MedWarning>()
+        // Aynı terapötik alt grup (ATC 5 hane) iki farklı ilaçta
+        meds.filter { it.atc.length >= 5 }.groupBy { it.atc.uppercase().take(5) }.filter { it.value.distinctBy { m -> m.ing() }.size > 1 }.forEach { (k, v) ->
+            out += MedWarning(2, com.virtus.remens.data.L.tf("Aynı ilaç sınıfı ({0})", k), com.virtus.remens.data.L.tf("{0} aynı sınıftan; birlikte kullanım çoğu zaman gereksizdir ve yan etki riskini artırır.", names(v)) + NOTE)
+        }
+        val nsaid = meds.withAtc(*ATC_NSAID)
+        val anticoag = meds.withAtc(*ATC_ANTICOAG)
+        val antiplatelet = meds.withAtc(*ATC_ANTIPLATELET)
+        if (anticoag.isNotEmpty() && (nsaid.isNotEmpty() || antiplatelet.isNotEmpty()))
+            out += MedWarning(3, com.virtus.remens.data.L.t("Ciddi kanama riski"), com.virtus.remens.data.L.tf("{0} ile {1} birlikte ciddi kanama riski oluşturur.", names(anticoag), names(nsaid + antiplatelet)) + NOTE)
+        if (antiplatelet.isNotEmpty() && nsaid.isNotEmpty())
+            out += MedWarning(2, com.virtus.remens.data.L.t("Kanama riski"), com.virtus.remens.data.L.tf("{0} ile {1} birlikte mide kanaması riskini artırır.", names(antiplatelet), names(nsaid)) + NOTE)
+        val sero = meds.withAtc(*ATC_SEROTONERGIC)
+        if (sero.distinctBy { it.ing() }.size > 1)
+            out += MedWarning(2, com.virtus.remens.data.L.t("Serotonin sendromu riski"), com.virtus.remens.data.L.tf("{0} birlikte serotonin düzeyini aşırı artırabilir (titreme, ateş, huzursuzluk).", names(sero)) + NOTE)
+        val qt = meds.withAtc(*ATC_QT)
+        if (qt.distinctBy { it.ing() }.size > 1)
+            out += MedWarning(2, com.virtus.remens.data.L.t("Kalp ritmi (QT) riski"), com.virtus.remens.data.L.tf("{0} birlikte kalp ritmini etkileyebilir.", names(qt)) + NOTE)
+        meds.withAtc(*ATC_CHELATED).forEach { a ->
+            meds.withAtc(*ATC_POLYVALENT).filter { it.id != a.id }.forEach { b ->
+                out += MedWarning(if (a.times.any { it in b.times }) 2 else 1, "${a.name} + ${b.name}",
+                    com.virtus.remens.data.L.tf("{0}, {1} emilimini azaltır. Aralarında en az 2-4 saat bırak.", b.name, a.name) + NOTE)
+            }
+        }
+        if (meds.withAtc(*ATC_HC).isNotEmpty()) meds.withAtc(*ATC_INDUCER).forEach {
+            out += MedWarning(3, com.virtus.remens.data.L.tf("Doğum kontrolü + {0}", it.name), com.virtus.remens.data.L.tf("{0}, hormonal doğum kontrolünün etkinliğini azaltabilir; ek koruma gerekebilir.", it.name) + NOTE)
+        }
+        val benzo = meds.withAtc(*ATC_BENZO); val opioid = meds.withAtc(*ATC_OPIOID)
+        if (benzo.isNotEmpty() && opioid.isNotEmpty())
+            out += MedWarning(3, com.virtus.remens.data.L.t("Solunum baskılanması riski"), com.virtus.remens.data.L.tf("{0} ile {1} birlikte aşırı uyku hali ve solunum baskılanmasına yol açabilir.", names(benzo), names(opioid)) + NOTE)
+        val raas = meds.withAtc(*ATC_RAAS)
+        if (raas.isNotEmpty() && meds.withAtc("C03DA").isNotEmpty())
+            out += MedWarning(2, com.virtus.remens.data.L.t("Potasyum yükselmesi riski"), com.virtus.remens.data.L.tf("{0} ile potasyum tutucu idrar söktürücü birlikte kanda potasyumu yükseltebilir.", names(raas)) + NOTE)
+        if (raas.isNotEmpty() && nsaid.isNotEmpty())
+            out += MedWarning(2, com.virtus.remens.data.L.t("Böbrek ve tansiyon"), com.virtus.remens.data.L.tf("{0} ile {1} birlikte böbrek fonksiyonunu bozabilir ve tansiyon ilacının etkisini azaltabilir.", names(raas), names(nsaid)) + NOTE)
+        if (meds.withAtc("N05AN").isNotEmpty() && (nsaid.isNotEmpty() || raas.isNotEmpty() || meds.withAtc("C03").isNotEmpty()))
+            out += MedWarning(3, com.virtus.remens.data.L.t("Lityum düzeyi riski"), com.virtus.remens.data.L.t("Lityum; NSAİİ, tansiyon ilacı veya idrar söktürücüyle birlikte kan düzeyi tehlikeli şekilde yükselebilir.") + NOTE)
+        if (meds.withAtc("G04BE").isNotEmpty() && meds.withAtc("C01DA").isNotEmpty())
+            out += MedWarning(3, com.virtus.remens.data.L.t("Ciddi tansiyon düşmesi"), com.virtus.remens.data.L.t("Sildenafil/tadalafil grubu ile nitrat içeren kalp ilaçları birlikte kullanılmamalıdır.") + NOTE)
+        if (meds.withAtc("G04BE").isNotEmpty() && meds.withAtc("G04CA", "C02CA").isNotEmpty())
+            out += MedWarning(2, com.virtus.remens.data.L.t("Tansiyon düşmesi"), com.virtus.remens.data.L.t("Sildenafil/tadalafil grubu ile alfa blokerler birlikte baş dönmesi ve tansiyon düşmesi yapabilir.") + NOTE)
+        if (meds.withAtc("J01FA09").isNotEmpty() && meds.withAtc("C10AA01", "C10AA05", "C10AA02").isNotEmpty())
+            out += MedWarning(3, com.virtus.remens.data.L.t("Kas hasarı riski"), com.virtus.remens.data.L.t("Klaritromisin bazı kolesterol ilaçlarının (statin) kan düzeyini çok yükseltir.") + NOTE)
+        if (meds.withAtc("A02BC01", "A02BC05").isNotEmpty() && meds.withAtc("B01AC04").isNotEmpty())
+            out += MedWarning(2, com.virtus.remens.data.L.t("Klopidogrel etkisi azalabilir"), com.virtus.remens.data.L.t("Omeprazol/esomeprazol, klopidogrelin etkisini azaltabilir.") + NOTE)
+        if (meds.withAtc("L01BA01", "L04AX03").isNotEmpty() && (nsaid.isNotEmpty() || meds.withAtc("J01EE").isNotEmpty()))
+            out += MedWarning(3, com.virtus.remens.data.L.t("Metotreksat toksisitesi"), com.virtus.remens.data.L.t("Metotreksat; NSAİİ veya trimetoprim içeren ilaçlarla birlikte yan etki riskini ciddi artırır.") + NOTE)
+        if (meds.withAtc("M04AA01").isNotEmpty() && meds.withAtc("L04AX01", "L01BB02").isNotEmpty())
+            out += MedWarning(3, com.virtus.remens.data.L.t("Allopürinol etkileşimi"), com.virtus.remens.data.L.t("Allopürinol, azatioprin/merkaptopürin düzeyini tehlikeli şekilde artırır.") + NOTE)
+        if (anticoag.any { it.atcIs("B01AA") } && meds.withAtc("J01", "J02").isNotEmpty())
+            out += MedWarning(2, com.virtus.remens.data.L.t("Varfarin + antibiyotik/antifungal"), com.virtus.remens.data.L.t("Bu ilaçlar varfarin etkisini (INR) değiştirebilir; INR kontrolü gerekebilir.") + NOTE)
+        if (goal == Goal.PREGNANT || goal == Goal.TTC) meds.withAtc(*ATC_PREG_X).forEach {
+            out += MedWarning(3, com.virtus.remens.data.L.tf("Gebelikte riskli: {0}", it.name), com.virtus.remens.data.L.t("Bu ilaç gebelikte riskli kabul edilir. Gebeysen veya gebelik planlıyorsan hekimine hemen bildir."))
+        }
+        return out
     }
 
     /** Gerektiğinde (PRN) alınan dozdan önce kontrol. */

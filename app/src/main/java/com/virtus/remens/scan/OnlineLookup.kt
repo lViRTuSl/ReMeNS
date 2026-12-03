@@ -27,7 +27,8 @@ data class DrugCandidate(
     val strength: String = "",
     val form: String = "",
     val category: MedCategory? = null,
-    val note: String = ""
+    val note: String = "",
+    val atc: String = ""
 )
 
 /**
@@ -65,12 +66,12 @@ object OnlineLookup {
     fun local(ctx: Context, barcode: String): DrugCandidate? {
         val d = DrugList.byBarcode(ctx, barcode) ?: return null
         val (ing, cat) = enrich(d.name)
-        return DrugCandidate("TİTCK listesi", d.name, d.ingredient.ifBlank { ing }.lowercase(), strengthOf(d.name), formOf(d.name), DrugList.categoryOf(d.atc) ?: cat, d.company)
+        return DrugCandidate("TİTCK listesi", d.name, d.ingredient.ifBlank { ing }.lowercase(), strengthOf(d.name), formOf(d.name), DrugList.categoryOf(d.atc) ?: cat, d.company, d.atc)
     }
 
     fun localByName(ctx: Context, q: String): List<DrugCandidate> = DrugList.search(ctx, q).map { d ->
         val (ing, cat) = enrich(d.name)
-        DrugCandidate("TİTCK listesi", d.name, d.ingredient.ifBlank { ing }.lowercase(), strengthOf(d.name), formOf(d.name), DrugList.categoryOf(d.atc) ?: cat, d.company)
+        DrugCandidate("TİTCK listesi", d.name, d.ingredient.ifBlank { ing }.lowercase(), strengthOf(d.name), formOf(d.name), DrugList.categoryOf(d.atc) ?: cat, d.company, d.atc)
     }
 
     fun geminiAvailable(): Boolean = Repo.data.value.settings.let { it.aiKey.isNotBlank() }
@@ -130,7 +131,7 @@ object OnlineLookup {
             }
             return hits.sortedByDescending { score(it.name) }.take(4).map { d ->
                 val (ing, cat) = enrich(d.name)
-                DrugCandidate("TİTCK listesi", d.name, d.ingredient.ifBlank { ing }.lowercase(), strengthOf(d.name), formOf(d.name), DrugList.categoryOf(d.atc) ?: cat, d.company)
+                DrugCandidate("TİTCK listesi", d.name, d.ingredient.ifBlank { ing }.lowercase(), strengthOf(d.name), formOf(d.name), DrugList.categoryOf(d.atc) ?: cat, d.company, d.atc)
             }
         }
         return emptyList()

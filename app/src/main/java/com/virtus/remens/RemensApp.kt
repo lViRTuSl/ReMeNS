@@ -10,6 +10,15 @@ class RemensApp : Application() {
         super.onCreate()
         Repo.init(this)
         Notifier.createChannels(this)
-        Thread { Scheduler.rescheduleAll(this); com.virtus.remens.data.DrugList.updateIfStale(this) }.start()
+        Thread {
+            Scheduler.rescheduleAll(this)
+            com.virtus.remens.data.DrugList.updateIfStale(this)
+            // Eski kayıtlı ilaçlara ATC kodu ekle (bir kez)
+            val missing = Repo.data.value.meds.filter { it.atc.isBlank() }
+            if (missing.isNotEmpty() && com.virtus.remens.data.DrugList.count(this) > 0) {
+                val filled = missing.associate { it.id to com.virtus.remens.data.DrugList.findAtc(this, it.name, it.ingredient, it.barcode) }.filterValues { it.isNotBlank() }
+                if (filled.isNotEmpty()) Repo.update { d -> d.copy(meds = d.meds.map { m -> filled[m.id]?.let { a -> m.copy(atc = a) } ?: m }) }
+            }
+        }.start()
     }
 }

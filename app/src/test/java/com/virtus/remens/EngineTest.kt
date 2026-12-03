@@ -97,6 +97,34 @@ class EngineTest {
         assertEquals(listOf("2026-03-01", "2026-03-30"), Importer.parse(csv).map { it.start })
     }
 
+    @Test fun atcRules() {
+        L.apply(Settings(lang = "tr"))
+        val meds = listOf(
+            Medication(name = "Coumadin", ingredient = "varfarin", atc = "B01AA03"),
+            Medication(name = "Majezik", ingredient = "flurbiprofen", atc = "M01AE09", type = ScheduleType.PRN),
+            Medication(name = "Lustral", ingredient = "sertralin", atc = "N06AB06"),
+            Medication(name = "Imigran", ingredient = "sumatriptan", atc = "N02CC01", type = ScheduleType.PRN),
+            Medication(name = "Viagra", ingredient = "sildenafil", atc = "G04BE03", type = ScheduleType.PRN),
+            Medication(name = "Isordil", ingredient = "izosorbid dinitrat", atc = "C01DA08"),
+            Medication(name = "Brufen", ingredient = "ibuprofen", atc = "M01AE01", type = ScheduleType.PRN)
+        )
+        val w = MedEngine.atcWarnings(meds, Goal.TRACK).map { it.title }
+        assertTrue(w.contains("Ciddi kanama riski"))
+        assertTrue(w.contains("Serotonin sendromu riski"))
+        assertTrue(w.contains("Ciddi tansiyon düşmesi"))
+        assertTrue(w.any { it.startsWith("Aynı ilaç sınıfı (M01AE)") })
+    }
+
+    @Test fun menScreenings() {
+        val today = LocalDate.of(2026, 12, 3)
+        val s = Settings(gender = "male", birthYear = 1966, screenings = mapOf("bp" to "2026-06-01"))
+        val st = Screenings.status(s, today).associateBy { it.s.id }
+        assertFalse(st["bp"]!!.due)
+        assertTrue(st["colon"]!!.due && st["psa"]!!.due && st["lipid"]!!.due)
+        assertTrue(Screenings.status(s.copy(gender = "female"), today).isEmpty())
+        assertNull(Screenings.status(Settings(gender = "male", birthYear = 2000), today).firstOrNull { it.s.id == "psa" })
+    }
+
     @Test fun maleMode() {
         val d = base().copy(settings = Settings(onboarded = true, gender = "male", cycleOn = false, lang = "tr"))
         val info = CycleEngine.analyze(d, today)

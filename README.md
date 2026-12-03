@@ -22,6 +22,11 @@ Sürüm APK'ları `keystore/remens-release.jks` ile imzalanır; şifreler `keyst
 - `widget/` ana ekran widget'ı, `report/` doktor için PDF raporu
 - `health/` Health Connect, `wear/` saat köprüsü, `scan/` barkod ve metin tanıma, `assistant/`, `importer/`, `edu/`
 
+## 2.7
+- Erkekler için yaşa göre sağlık taramaları (Ben > Sağlık kayıtları > Sağlık taramaları): tansiyon, kolesterol, kan şekeri, kolon kanseri, PSA, genel kontrol; ayın 1'inde zamanı gelenler hatırlatılır, Bugün ekranında kart.
+- Şifreli yedek artık ilaç kutusu fotoğraflarını da içerir (eski yedekler okunmaya devam eder).
+- ATC sınıfına dayalı etkileşim kontrolü: aynı sınıf ilaç, antikoagülan/antiagregan + NSAİİ, serotonerjik ilaçlar, QT uzatanlar, emilim etkileşimleri, doğum kontrolü + enzim indükleyiciler, benzodiazepin + opioid, ACE/ARB etkileşimleri, lityum, PDE5 + nitrat/alfa bloker, klaritromisin + statin, PPI + klopidogrel, metotreksat, allopürinol, varfarin + antibiyotik, gebelikte riskli sınıflar. İlaçların ATC kodu TİTCK listesinden otomatik bulunur.
+
 ## 2.6
 - İlk kurulumda kadın / erkek seçimi. Kadın: ReMeNS adı, pembe damla simgesi, tüm özellikler. Erkek: ReMaNS adı, mavi damla simgesi; regl/döngü takibi kapalı (Takvim sekmesi, kanama, doğurganlık, döngü uyarıları ve hatırlatmaları gizli), ilaç, takviye, su, egzersiz, sağlık takibi açık.
 - Ayarlar > Profil: kullanıcı türü ve "Regl / döngü takibi" anahtarı; simge ve ad anında değişir (activity-alias).

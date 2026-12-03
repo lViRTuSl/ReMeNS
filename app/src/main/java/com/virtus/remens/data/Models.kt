@@ -137,7 +137,9 @@ data class Settings(
     val autoUpdate: Boolean = true,
     val lastUpdateCheck: Long = 0,
     val gender: String = "female",
-    val cycleOn: Boolean = true
+    val cycleOn: Boolean = true,
+    /** Tarama kimliği → son yapılma tarihi (yyyy-MM-dd) */
+    val screenings: Map<String, String> = emptyMap()
 ) {
     fun on(t: RType): Boolean = reminders[t] ?: t.defaultOn
     fun has(m: Module): Boolean = m in modules
@@ -213,7 +215,8 @@ data class Medication(
     val active: Boolean = true,
     val remind: Boolean = true,
     val notes: String = "",
-    val barcode: String = ""
+    val barcode: String = "",
+    val atc: String = ""
 )
 
 @Serializable

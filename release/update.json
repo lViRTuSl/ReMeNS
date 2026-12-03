@@ -1,7 +1,7 @@
 {
-  "versionCode": 8,
-  "versionName": "2.6.0",
+  "versionCode": 9,
+  "versionName": "2.7.0",
   "apk": "ReMeNS.apk",
-  "notes": "Kadın / erkek kullanıcı seçimi: erkek modunda uygulama ReMaNS adı ve mavi damla simgesiyle, regl takibi kapalı olarak çalışır (Ayarlar'dan açılabilir). Kadın modunda ReMeNS ve pembe damla ile tüm özellikler açık.",
-  "notesEn": "Woman / man selection: in men's mode the app runs as ReMaNS with a blue drop icon and period tracking off (can be enabled in Settings). Women's mode keeps ReMeNS, the pink drop and all features."
+  "notes": "Erkekler için yaşa göre sağlık taramaları ve hatırlatmaları (tansiyon, kolesterol, şeker, kolon, PSA). Yedeklere ilaç fotoğrafları da dahil. İlaç sınıfına (ATC) göre genişletilmiş etkileşim uyarıları.",
+  "notesEn": "Age-based health screenings and reminders for men (blood pressure, cholesterol, sugar, colon, PSA). Backups now include medicine photos. Extended interaction warnings based on drug class (ATC)."
 }

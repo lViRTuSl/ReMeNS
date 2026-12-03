@@ -496,3 +496,36 @@ fun DoseAlert(req: DoseRequest, onClose: () -> Unit) {
         }
     }
 }
+
+// ---------------- Erkek sağlık taramaları ----------------
+@Composable
+fun ScreeningScreen(data: AppData) {
+    val s = data.settings
+    var birth by remember(s.birthYear) { mutableStateOf(if (s.birthYear > 0) s.birthYear.toString() else "") }
+    Column {
+        Text(t("Yaşına göre önerilen taramalar. Yaptırdığında tarihini işaretle; zamanı gelince hatırlatılır."), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+        if (com.virtus.remens.domain.Screenings.age(s) == null) Section(t("Doğum yılın")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NumField(t("Doğum yılı"), birth, Modifier.weight(1f), decimal = false) { birth = it.take(4) }
+                TextButton(onClick = { birth.toIntOrNull()?.let { y -> Actions.settings { it.copy(birthYear = y) } } }) { Text(t("Kaydet")) }
+            }
+        }
+        com.virtus.remens.domain.Screenings.status(s).forEach { st ->
+            val c = if (st.due) Pal.warn else Pal.ok
+            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = c.copy(alpha = 0.12f))) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text((if (st.due) "⏰ " else "✅ ") + st.s.title, style = MaterialTheme.typography.titleMedium, color = c)
+                    Text(st.s.info, style = MaterialTheme.typography.bodySmall)
+                    Text(if (st.last == null) t("Henüz kayıt yok") else tf("Son: {0} · Sonraki: {1}", st.last.short() + " " + st.last.year, st.next.short() + " " + st.next.year),
+                        style = MaterialTheme.typography.labelLarge)
+                    DateButton(t("Yaptırdım"), st.last ?: LocalDate.now(), max = LocalDate.now()) { d ->
+                        Actions.settings { it.copy(screenings = it.screenings + (st.s.id to d.toString())) }
+                    }
+                }
+            }
+        }
+        Text(t("Bu öneriler geneldir; kişisel risklerine göre hekimin farklı bir takvim önerebilir."), Modifier.padding(16.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

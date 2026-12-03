@@ -17,6 +17,7 @@ object DrugList {
 
     private const val FILE = "ilac_listesi.tsv"
     @Volatile private var cache: Map<String, Drug>? = null
+    @Volatile private var cachePath: String = ""
 
     private fun file(ctx: Context) = File(ctx.filesDir, FILE)
 
@@ -24,14 +25,14 @@ object DrugList {
     fun updatedAt(ctx: Context): Long = file(ctx).takeIf { it.exists() }?.lastModified() ?: 0L
 
     private fun load(ctx: Context): Map<String, Drug> {
-        cache?.let { return it }
         val f = file(ctx)
+        if (cachePath == f.path) cache?.let { return it }
         val m = HashMap<String, Drug>()
         if (f.exists()) f.forEachLine { line ->
             val p = line.split('\t')
             if (p.size >= 4) m[p[0]] = Drug(p[0], p[1], p[2], p[3], p.getOrElse(4) { "" })
         }
-        cache = m
+        cache = m; cachePath = f.path
         return m
     }
 

@@ -215,7 +215,7 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
         }
 
         Section(t("Hakkında")) {
-            Text(t("ReMeNS 2.3 · ViRTuS"), fontWeight = FontWeight.Medium)
+            Text(t("ReMeNS 2.4 · ViRTuS"), fontWeight = FontWeight.Medium)
             Text(DISCLAIMER, style = MaterialTheme.typography.bodySmall)
             Text(t("KVKK: Sağlık verilerin özel nitelikli kişisel veridir. ReMeNS verileri yalnızca cihazında, şifreli olarak saklar; sunucuya göndermez, reklam veya analiz SDK'sı içermez. Verilerini istediğin an yedekleyebilir veya kalıcı olarak silebilirsin."),
                 style = MaterialTheme.typography.bodySmall)

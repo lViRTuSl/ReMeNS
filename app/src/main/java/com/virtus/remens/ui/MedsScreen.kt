@@ -3,6 +3,8 @@ package com.virtus.remens.ui
 import com.virtus.remens.data.L.t
 import com.virtus.remens.data.L.tf
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -60,6 +62,36 @@ import android.widget.Toast
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+/** Kategoriye göre simge ve renk. */
+fun medStyle(c: MedCategory): Pair<String, androidx.compose.ui.graphics.Color> = when (c) {
+    MedCategory.PAIN -> "💊" to androidx.compose.ui.graphics.Color(0xFFE5484D)
+    MedCategory.SPASM -> "🌀" to androidx.compose.ui.graphics.Color(0xFFF76707)
+    MedCategory.ANTIBIOTIC -> "🦠" to androidx.compose.ui.graphics.Color(0xFF1C7ED6)
+    MedCategory.ANTIFUNGAL -> "🍄" to androidx.compose.ui.graphics.Color(0xFF0CA678)
+    MedCategory.CONTRACEPTIVE -> "🌸" to androidx.compose.ui.graphics.Color(0xFFD6336C)
+    MedCategory.HORMONAL -> "⚖️" to androidx.compose.ui.graphics.Color(0xFF9C36B5)
+    MedCategory.VITAMIN -> "🍊" to androidx.compose.ui.graphics.Color(0xFFF59F00)
+    MedCategory.MINERAL -> "🧲" to androidx.compose.ui.graphics.Color(0xFF5C7CFA)
+    MedCategory.PREGNANCY -> "🤰" to androidx.compose.ui.graphics.Color(0xFFE64980)
+    MedCategory.SUPPLEMENT -> "🌿" to androidx.compose.ui.graphics.Color(0xFF37B24D)
+    MedCategory.ALLERGY -> "🤧" to androidx.compose.ui.graphics.Color(0xFF15AABF)
+    MedCategory.STOMACH -> "🫄" to androidx.compose.ui.graphics.Color(0xFFAE3EC9)
+    MedCategory.CHRONIC -> "❤️" to androidx.compose.ui.graphics.Color(0xFFC92A2A)
+    MedCategory.PSYCH -> "🧠" to androidx.compose.ui.graphics.Color(0xFF7048E8)
+    MedCategory.OTHER -> "💊" to androidx.compose.ui.graphics.Color(0xFF868E96)
+}
+
+@Composable
+private fun Tile(color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier, filled: Boolean = false, onClick: (() -> Unit)? = null,
+                 content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Card(
+        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = if (filled) color else color.copy(alpha = 0.14f)),
+        border = if (filled) null else androidx.compose.foundation.BorderStroke(1.5.dp, color.copy(alpha = 0.45f))
+    ) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = content) }
+}
+
 @Composable
 fun MedsScreen(data: AppData, nav: Nav, modifier: Modifier) {
     val ctx = LocalContext.current
@@ -68,133 +100,184 @@ fun MedsScreen(data: AppData, nav: Nav, modifier: Modifier) {
     var tab by remember { mutableIntStateOf(0) }
     val warnings = remember(data) { MedEngine.warnings(data) }
     var prnAsk by remember { mutableStateOf<Pair<Medication, String>?>(null) }
+    val plan = remember(data) { MedEngine.plan(data, info, today) }
+    val prn = remember(data) { MedEngine.prnToday(data, today) }
+    val now = LocalDateTime.now()
+    val white = androidx.compose.ui.graphics.Color.White
+
+    fun takePrn(m: Medication) {
+        val w = MedEngine.prnCheck(data, m, LocalDateTime.now())
+        if (w == null) { Actions.takePrn(m.id); Toast.makeText(ctx, "${m.name} ✓", Toast.LENGTH_SHORT).show() } else prnAsk = m to w
+    }
 
     Column(modifier) {
-        TabRow(selectedTabIndex = tab) {
-            listOf(t("Bugün"), t("Tümü"), tf("Uyarılar ({0})", warnings.size)).forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
+        TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+            listOf(t("Bugün"), t("İlaçlarım"), t("Uyarılar ({0})").replace("{0}", "${warnings.size}")).forEachIndexed { i, tt ->
+                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(tt, style = MaterialTheme.typography.titleSmall) })
+            }
         }
-        LazyColumn(Modifier.fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (tab) {
                 0 -> {
-                    val plan = MedEngine.plan(data, info, today)
-                    val a7 = MedEngine.adherence(data, info, 7)
-                    val a30 = MedEngine.adherence(data, info, 30)
+                    // Özet kutusu
                     item {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                Scan.barcode(ctx) { code ->
-                                    if (code == null) return@barcode
-                                    val m = data.meds.firstOrNull { it.barcode.isNotBlank() && it.barcode == code }
-                                    if (m == null) { nav.push(Route.MedEdit("barcode:${code}")); return@barcode }
-                                    if (m.type == ScheduleType.PRN) {
-                                        val w = MedEngine.prnCheck(data, m, LocalDateTime.now())
-                                        if (w == null) { Actions.takePrn(m.id); Toast.makeText(ctx, "${m.name} ✓", Toast.LENGTH_SHORT).show() } else prnAsk = m to w
-                                    } else {
-                                        val due = MedEngine.plan(data, info, today).firstOrNull { it.med.id == m.id && it.event == null }
-                                        if (due != null) { Actions.setDose(m.id, today, due.slot, DoseStatus.TAKEN); Toast.makeText(ctx, "${m.name} ${due.slot} ✓", Toast.LENGTH_SHORT).show() }
-                                        else Toast.makeText(ctx, tf("{0}: bugün bekleyen doz yok", m.name), Toast.LENGTH_SHORT).show()
-                                    }
+                        val taken = plan.count { it.event?.status == DoseStatus.TAKEN }
+                        val hero = LocalHeroColors.current
+                        Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)) {
+                            Row(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.linearGradient(hero)).padding(18.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        progress = { if (plan.isEmpty()) 0f else taken / plan.size.toFloat() },
+                                        modifier = androidx.compose.ui.Modifier.size(72.dp), color = white, trackColor = white.copy(alpha = 0.3f), strokeWidth = 8.dp)
+                                    Text(if (plan.isEmpty()) "—" else "$taken/${plan.size}", color = white, style = MaterialTheme.typography.titleLarge)
                                 }
-                            }) { Text(t("Barkodla \"Aldım\"")) }
-                        }
-                    }
-                    item {
-                        Section(t("Uyum")) {
-                            Kv(t("Son 7 gün"), a7?.let { "%${it}" } ?: "-")
-                            Kv(t("Son 30 gün"), a30?.let { "%${it}" } ?: "-")
-                        }
-                    }
-                    if (plan.isEmpty()) item { Section("") { Text(t("Bugün planlı doz yok. + ile ilaç, vitamin veya takviye ekle.")) } }
-                    plan.groupBy { it.slot }.forEach { (slot, items) ->
-                        item {
-                            Section(slot) {
-                                items.forEach { p ->
-                                    val st = p.event?.status
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(p.med.name, fontWeight = FontWeight.Medium)
-                                            val extra = listOfNotNull(p.med.doseText, p.med.food.takeIf { it != FoodRule.ANY }?.label).joinToString(" · ")
-                                            Text(extra, style = MaterialTheme.typography.bodySmall)
-                                        }
-                                        when (st) {
-                                            DoseStatus.TAKEN -> TextButton(onClick = { Actions.setDose(p.med.id, today, p.slot, null) }) { Text(t("✓ Alındı"), color = Pal.ok) }
-                                            DoseStatus.SKIPPED -> TextButton(onClick = { Actions.setDose(p.med.id, today, p.slot, null) }) { Text(t("Atlandı")) }
-                                            null -> Row {
-                                                TextButton(onClick = { Actions.setDose(p.med.id, today, p.slot, DoseStatus.SKIPPED) }) { Text(t("Atla")) }
-                                                Button(onClick = { Actions.setDose(p.med.id, today, p.slot, DoseStatus.TAKEN) }) { Text(t("Aldım")) }
-                                            }
-                                        }
-                                    }
+                                Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                                    Text(t("Bugünkü dozlar"), color = white, style = MaterialTheme.typography.titleLarge)
+                                    val a7 = MedEngine.adherence(data, info, 7)
+                                    Text(if (a7 != null) tf("Son 7 gün uyum: %{0}", a7) else t("Dozu aldığında kutuya dokun"), color = white.copy(alpha = 0.9f))
                                 }
                             }
                         }
                     }
-                    val prn = MedEngine.prnToday(data, today)
-                    if (prn.isNotEmpty()) item {
-                        Section(t("Gerektiğinde kullanılanlar")) {
-                            prn.forEach { (m, c) ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(m.name, fontWeight = FontWeight.Medium)
-                                        val lim = if (m.maxPerDay > 0) tf(" / üst sınır {0}", m.maxPerDay) else ""
-                                        Text(tf("Bugün {0} doz{1}", c, lim), style = MaterialTheme.typography.bodySmall)
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            androidx.compose.material3.FilledTonalButton(onClick = {
+                                Scan.barcode(ctx) { code ->
+                                    if (code == null) return@barcode
+                                    val m = data.meds.firstOrNull { it.barcode.isNotBlank() && it.barcode == code }
+                                    if (m == null) { nav.push(Route.MedEdit("barcode:$code")); return@barcode }
+                                    if (m.type == ScheduleType.PRN) takePrn(m) else {
+                                        val due = plan.firstOrNull { it.med.id == m.id && it.event == null }
+                                        if (due != null) { Actions.setDose(m.id, today, due.slot, DoseStatus.TAKEN); Toast.makeText(ctx, "${m.name} ${due.slot} ✓", Toast.LENGTH_SHORT).show() }
+                                        else Toast.makeText(ctx, tf("{0}: bugün bekleyen doz yok", m.name), Toast.LENGTH_SHORT).show()
                                     }
-                                    AssistChip(onClick = {
-                                        val w = MedEngine.prnCheck(data, m, LocalDateTime.now())
-                                        if (w == null) Actions.takePrn(m.id) else prnAsk = m to w
-                                    }, label = { Text(t("Aldım")) })
                                 }
+                            }, modifier = Modifier.weight(1f)) { Text("📷 " + t("Karekodla işaretle")) }
+                            Button(onClick = { nav.push(Route.MedEdit(null)) }, modifier = Modifier.weight(1f)) { Text("＋ " + t("İlaç ekle")) }
+                        }
+                    }
+                    if (plan.isEmpty() && prn.isEmpty()) item {
+                        Tile(MaterialTheme.colorScheme.primary) {
+                            Text("💊", style = MaterialTheme.typography.headlineMedium)
+                            Text(t("Bugün planlı doz yok"), style = MaterialTheme.typography.titleMedium)
+                            Text(t("İlaç, vitamin veya takviye eklediğinde hatırlatmalar otomatik kurulur."))
+                        }
+                    }
+                    plan.chunked(2).forEach { row ->
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                row.forEach { p ->
+                                    val st = p.event?.status
+                                    val (emoji, col) = medStyle(p.med.category)
+                                    val late = st == null && p.time != null && LocalDateTime.of(today, p.time).plusMinutes(30).isBefore(now)
+                                    val c = when { st == DoseStatus.TAKEN -> Pal.ok; st == DoseStatus.SKIPPED -> androidx.compose.ui.graphics.Color(0xFF868E96); late -> Pal.warn; else -> col }
+                                    Tile(c, Modifier.weight(1f), filled = st == DoseStatus.TAKEN,
+                                        onClick = { Actions.setDose(p.med.id, today, p.slot, if (st == DoseStatus.TAKEN) null else DoseStatus.TAKEN) }) {
+                                        val fg = if (st == DoseStatus.TAKEN) white else MaterialTheme.colorScheme.onSurface
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(emoji, style = MaterialTheme.typography.titleLarge)
+                                            Spacer(Modifier.weight(1f))
+                                            Text(p.slot, style = MaterialTheme.typography.titleLarge, color = if (st == DoseStatus.TAKEN) white else c)
+                                        }
+                                        Text(p.med.name, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 2)
+                                        Text(listOfNotNull(p.med.doseText.ifBlank { null }, p.med.food.takeIf { it != FoodRule.ANY }?.label).joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.85f), maxLines = 2)
+                                        Text(when { st == DoseStatus.TAKEN -> "✓ " + t("Alındı"); st == DoseStatus.SKIPPED -> t("Atlandı"); late -> "⏰ " + t("Gecikti"); else -> t("Dokun: aldım") },
+                                            style = MaterialTheme.typography.labelLarge, color = if (st == DoseStatus.TAKEN) white else c)
+                                        if (st == null) Text(t("Atla"), Modifier.clickable { Actions.setDose(p.med.id, today, p.slot, DoseStatus.SKIPPED) }.padding(top = 2.dp),
+                                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    if (prn.isNotEmpty()) item { Text(t("Gerektiğinde kullanılanlar"), style = MaterialTheme.typography.titleMedium) }
+                    prn.chunked(2).forEach { row ->
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                row.forEach { (m, c) ->
+                                    val (emoji, col) = medStyle(m.category)
+                                    Tile(col, Modifier.weight(1f), onClick = { takePrn(m) }) {
+                                        Text(emoji, style = MaterialTheme.typography.titleLarge)
+                                        Text(m.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                                        Text(tf("Bugün {0} doz", c) + if (m.maxPerDay > 0) " / ${m.maxPerDay}" else "", style = MaterialTheme.typography.bodySmall)
+                                        Text("＋ " + t("Aldım"), style = MaterialTheme.typography.labelLarge, color = col)
+                                    }
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
                 }
                 1 -> {
-                    if (data.meds.isEmpty()) item { Section("") { Text(t("Henüz ilaç yok. Sağ alttaki + ile ekle.")) } }
-                    MedCategory.entries.forEach { cat ->
-                        val list = data.meds.filter { it.category == cat }
-                        if (list.isNotEmpty()) item {
-                            Section(cat.label) {
-                                list.forEach { m ->
-                                    Column(Modifier.fillMaxWidth().clickable { nav.push(Route.MedEdit(m.id)) }.padding(vertical = 6.dp)) {
-                                        Text(m.name + if (!m.active) t(" (pasif)") else "", fontWeight = FontWeight.Medium)
-                                        val sched = when (m.type) {
+                    if (data.meds.isEmpty()) item {
+                        Tile(MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.MedEdit(null)) }) {
+                            Text("＋", style = MaterialTheme.typography.headlineMedium)
+                            Text(t("Henüz ilaç yok. Eklemek için dokun."), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    data.meds.sortedWith(compareBy({ !it.active }, { it.category.ordinal }, { it.name })).chunked(2).forEach { row ->
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                row.forEach { m ->
+                                    val (emoji, col) = medStyle(m.category)
+                                    Tile(if (m.active) col else androidx.compose.ui.graphics.Color(0xFF868E96), Modifier.weight(1f), onClick = { nav.push(Route.MedEdit(m.id)) }) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(emoji, style = MaterialTheme.typography.headlineSmall)
+                                            Spacer(Modifier.weight(1f))
+                                            if (!m.active) Text(t("Pasif"), style = MaterialTheme.typography.labelMedium)
+                                        }
+                                        Text(m.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                                        Text(when (m.type) {
                                             ScheduleType.PRN -> t("Gerektiğinde")
+                                            ScheduleType.DAILY -> tf("Günde {0}", m.times.size) + " · " + m.times.joinToString()
                                             ScheduleType.INTERVAL -> tf("Her {0} saatte bir", m.intervalHours)
-                                            else -> "${m.type.label} · ${m.times.joinToString()}"
-                                        }
-                                        Text(sched, style = MaterialTheme.typography.bodySmall)
+                                            else -> m.type.label
+                                        }, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                                         val badges = mutableListOf<String>()
-                                        MedEngine.stockDaysLeft(m, info)?.let { badges += tf("Stok ~{0} gün", it) }
-                                        if (m.stock >= 0 && m.type == ScheduleType.PRN) badges += "Stok ${m.stock}"
-                                        MedEngine.courseEnd(m)?.let { e ->
-                                            val left = CycleEngine.between(today, e) + 1
-                                            badges += if (left > 0) tf("Kur: {0} gün kaldı", left) else t("Kur bitti")
-                                        }
-                                        if (m.expiry.isNotBlank()) badges += "SKT ${m.expiry}"
-                                        if (badges.isNotEmpty()) Text(badges.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        if (m.type != ScheduleType.PRN && m.active) badges += "🔔"
+                                        MedEngine.courseEnd(m)?.let { e -> val left = CycleEngine.between(today, e) + 1; badges += if (left > 0) tf("{0} gün", left) else t("Kur bitti") }
+                                        MedEngine.stockDaysLeft(m, info)?.let { badges += "📦 " + tf("{0} gün", it) }
+                                        if (m.expiry.isNotBlank()) badges += "⌛ " + m.expiry.take(7)
+                                        if (badges.isNotEmpty()) Text(badges.joinToString("  "), style = MaterialTheme.typography.labelMedium, color = col)
                                     }
                                 }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
                 }
                 else -> {
-                    if (warnings.isEmpty()) item { Section("") { Text(t("Kayıtlı ilaçların arasında bilinen bir uyarı bulunamadı.")) } }
-                    warnings.forEach { w -> item { AlertCard(w.level, w.title, w.text) } }
+                    if (warnings.isEmpty()) item {
+                        Tile(Pal.ok) {
+                            Text("✅", style = MaterialTheme.typography.headlineSmall)
+                            Text(t("Kayıtlı ilaçların arasında bilinen bir uyarı bulunamadı."), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    warnings.forEach { w ->
+                        item {
+                            val c = when (w.level) { 3 -> Pal.red; 2 -> Pal.warn; else -> Pal.follicular }
+                            Tile(c) {
+                                Text((if (w.level >= 3) "⛔ " else if (w.level == 2) "⚠️ " else "ℹ️ ") + w.title, style = MaterialTheme.typography.titleMedium, color = c)
+                                Text(w.text)
+                            }
+                        }
+                    }
                     item {
-                        Text(
-                            t("Uyarılar yaygın bilinen etkileşimleri kapsar; tam liste değildir. Yeni ilaca başlamadan önce eczacına danış."),
-                            Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall
-                        )
+                        Text(t("Uyarılar yaygın bilinen etkileşimleri kapsar; tam liste değildir. Yeni ilaca başlamadan önce eczacına danış."),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-            item { Spacer(Modifier.height(90.dp)) }
+            item { Spacer(Modifier.height(80.dp)) }
         }
     }
     prnAsk?.let { (m, w) ->
         AlertDialog(
-            onDismissRequest = { prnAsk = null }, title = { Text("Dikkat: ${m.name}") },
+            onDismissRequest = { prnAsk = null }, title = { Text(tf("Dikkat: {0}", m.name)) },
             text = { Text(tf("{0}\n\nYine de kaydetmek istiyor musun?", w)) },
             confirmButton = { TextButton(onClick = { Actions.takePrn(m.id); prnAsk = null }) { Text(t("Kaydet")) } },
             dismissButton = { TextButton(onClick = { prnAsk = null }) { Text(t("Vazgeç")) } }
@@ -388,7 +471,6 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
                     Text(t("Yemekle ilişkisi"))
                     SingleChips(FoodRule.entries.map { it to it.label }, m.food) { m = m.copy(food = it) }
                     DateButton(t("Başlangıç"), m.startDate.toDate()) { m = m.copy(startDate = it.toString()) }
-                    SwitchRow(t("Hatırlatma gönder"), m.remind) { m = m.copy(remind = it) }
                     SwitchRow(t("Aktif"), m.active) { m = m.copy(active = it) }
                 }
                 Section(t("Stok ve son kullanma")) {

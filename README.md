@@ -22,6 +22,11 @@ Sürüm APK'ları `keystore/remens-release.jks` ile imzalanır; şifreler `keyst
 - `widget/` ana ekran widget'ı, `report/` doktor için PDF raporu
 - `health/` Health Connect, `wear/` saat köprüsü, `scan/` barkod ve metin tanıma, `assistant/`, `importer/`, `edu/`
 
+## 2.4
+- İlaç ekranı kutucuklu (tile) tasarım: günlük ilerleme halkası, kategoriye göre renkli doz kutuları, tek dokunuşla "aldım".
+- Uygulama genelinde daha büyük ve dolgun yazı tipi.
+- Tüm planlı ilaçlar için hatırlatma otomatik; işaretlenmeyen doz 30 dk sonra bir kez daha hatırlatılır.
+
 ## 2.3
 - 5 tema (Gül, Gün batımı, Okyanus, Lavanta, Gece/koyu) + Sistem; Ben > Görünüm ve ilk kurulumda seçilir. Renkli degrade ana ekran, yuvarlak modern kartlar.
 - TİTCK "Ruhsatlı Beşeri Tıbbi Ürünler Listesi" uygulama tarafından otomatik indirilir (30 günde bir). Ulaşılamazsa GitHub'daki `data/ilac_listesi.tsv` kullanılır; bu dosyayı `.github/workflows/ilac-listesi.yml` her hafta günceller.

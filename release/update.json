@@ -1,7 +1,7 @@
 {
-  "versionCode": 5,
-  "versionName": "2.3.0",
+  "versionCode": 6,
+  "versionName": "2.4.0",
   "apk": "ReMeNS.apk",
-  "notes": "Yeni temalar (Gül, Gün batımı, Okyanus, Lavanta, Gece), renkli ana ekran, TİTCK ilaç listesinin otomatik indirilmesi ve GitHub'dan otomatik güncelleme.",
-  "notesEn": "New themes (Rose, Sunset, Ocean, Lavender, Night), colourful home screen, automatic TİTCK medicine list download and automatic updates from GitHub."
+  "notes": "İlaç ekranı kutucuklu yeni tasarım: dozu almak için kutuya dokun. Daha büyük ve okunaklı yazılar. Tüm ilaçlar için hatırlatmalar otomatik; alınmayan doz 30 dk sonra yeniden hatırlatılır.",
+  "notesEn": "New tile-based medication screen: tap a tile to mark a dose. Larger, easier-to-read text. Reminders are automatic for all medicines; missed doses are reminded again after 30 minutes."
 }

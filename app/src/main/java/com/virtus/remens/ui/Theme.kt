@@ -15,6 +15,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Typography
 
 object Pal {
     val period = Color(0xFFE5484D)
@@ -77,6 +81,26 @@ fun RemensTheme(themeId: String = "rose", content: @Composable () -> Unit) {
         small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(28.dp), extraLarge = RoundedCornerShape(32.dp)
     )
     CompositionLocalProvider(LocalHeroColors provides hero) {
-        MaterialTheme(colorScheme = scheme, shapes = shapes, content = content)
+        MaterialTheme(colorScheme = scheme, shapes = shapes, typography = BigType, content = content)
     }
 }
+
+/** Uygulama genelinde daha büyük ve dolgun yazı tipi. */
+private fun ts(size: Int, weight: FontWeight, line: Int = size + 6, spacing: Double = 0.0) =
+    TextStyle(fontSize = size.sp, fontWeight = weight, lineHeight = line.sp, letterSpacing = spacing.sp)
+
+val BigType = Typography(
+    displaySmall = ts(38, FontWeight.Bold, 46),
+    headlineLarge = ts(34, FontWeight.Bold, 42),
+    headlineMedium = ts(30, FontWeight.Bold, 38),
+    headlineSmall = ts(26, FontWeight.Bold, 34),
+    titleLarge = ts(23, FontWeight.Bold, 30),
+    titleMedium = ts(19, FontWeight.SemiBold, 26),
+    titleSmall = ts(17, FontWeight.SemiBold, 23),
+    bodyLarge = ts(18, FontWeight.Medium, 26),
+    bodyMedium = ts(17, FontWeight.Medium, 24),
+    bodySmall = ts(15, FontWeight.Normal, 21),
+    labelLarge = ts(16, FontWeight.SemiBold, 22),
+    labelMedium = ts(14, FontWeight.SemiBold, 20),
+    labelSmall = ts(13, FontWeight.Medium, 18)
+)

@@ -88,10 +88,10 @@ object Scheduler {
         }
     }
 
-    fun snoozeMed(ctx: Context, pid: String, medId: String, slot: String, minutes: Int) {
+    fun snoozeMed(ctx: Context, pid: String, medId: String, slot: String, minutes: Int, followUp: Boolean = false) {
         val code = offset(pid) + snoozeCode(medId)
         setAlarm(ctx, code, LocalDateTime.now().plusMinutes(minutes.toLong()),
-            intent(ctx, code, K_MED_SNOOZE, mapOf("medId" to medId, "slot" to slot, "pid" to pid)))
+            intent(ctx, code, K_MED_SNOOZE, mapOf("medId" to medId, "slot" to slot, "pid" to pid, "followUp" to followUp.toString())))
     }
 
     @Synchronized

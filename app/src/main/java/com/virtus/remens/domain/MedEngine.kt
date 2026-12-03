@@ -86,7 +86,8 @@ object MedEngine {
 
     /** Bir sonraki hatırlatma zamanı (en fazla 40 gün ileri bakar). */
     fun next(m: Medication, from: LocalDateTime, info: CycleInfo, d: AppData): Pair<LocalDateTime, String>? {
-        if (!m.remind || m.type == ScheduleType.PRN) return null
+        // Tüm planlı ilaçlar için hatırlatma otomatik
+        if (m.type == ScheduleType.PRN) return null
         for (i in 0..40) {
             val day = from.toLocalDate().plusDays(i.toLong())
             for (s in slots(m, day, info)) {

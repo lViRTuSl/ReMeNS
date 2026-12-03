@@ -219,7 +219,6 @@ fun AppRoot(data: AppData, initialTab: Int) {
             floatingActionButton = {
                 when (tab) {
                     0, 1 -> FloatingActionButton(onClick = { nav.push(Route.Log(LocalDate.now().toString())) }) { Icon(Icons.Default.Add, t("Kayıt ekle")) }
-                    2 -> FloatingActionButton(onClick = { nav.push(Route.MedEdit(null)) }) { Icon(Icons.Default.Add, t("İlaç ekle")) }
                     else -> {}
                 }
             }

@@ -35,10 +35,15 @@ class AlarmReceiver : BroadcastReceiver() {
                 val m = d.meds.firstOrNull { it.id == medId } ?: return
                 if (MedEngine.event(d, medId, today, slot) == null) {
                     val nid = Scheduler.offset(pid) + Scheduler.medCode(medId)
+                    val followUp = intent.getStringExtra("followUp") == "true"
+                    // İlk hatırlatmadan 30 dk sonra alınmadıysa otomatik bir kez daha hatırlat
+                    if (intent.getStringExtra("kind") == Scheduler.K_MED) Scheduler.snoozeMed(ctx, pid, medId, slot, 30, followUp = true)
                     val food = if (m.food != FoodRule.ANY) " · ${m.food.label}" else ""
                     val stock = if (m.stock in 0..5) " · " + tf("Stok: {0}", m.stock) else ""
                     Notifier.show(
-                        ctx, nid, Notifier.CH_MEDS, "💊 " + tf("{0} zamanı ({1})", m.name, slot), "${m.doseText}$food$stock",
+                        ctx, nid, Notifier.CH_MEDS,
+                        if (followUp) "⏰ " + tf("Hâlâ işaretlenmedi: {0} ({1})", m.name, slot) else "💊 " + tf("{0} zamanı ({1})", m.name, slot),
+                        "${m.doseText}$food$stock",
                         listOf(
                             action(ctx, t("Aldım"), ActionReceiver.TAKE, pid, medId, slot, nid, 1),
                             action(ctx, tf("{0} dk ertele", s.snoozeMin), ActionReceiver.SNOOZE, pid, medId, slot, nid, 2),

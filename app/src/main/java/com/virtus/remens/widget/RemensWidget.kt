@@ -22,6 +22,7 @@ class RemensWidget : AppWidgetProvider() {
 
     companion object {
         fun updateAll(ctx: Context) {
+            runCatching { SmallWidgets.update(ctx) }
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, RemensWidget::class.java))
             if (ids.isEmpty()) return

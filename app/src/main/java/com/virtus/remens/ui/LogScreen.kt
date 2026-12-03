@@ -81,6 +81,7 @@ fun LogScreen(data: AppData, date: LocalDate, nav: Nav) {
                 if (l.pain > 0) MultiChips(MedDb.painAreas, l.painAreas) { l = l.copy(painAreas = it) }
             }
             Section(t("Semptomlar")) { MultiChips(MedDb.symptoms, l.symptoms) { l = l.copy(symptoms = it) } }
+            if (s.goal == Goal.PERIMENOPAUSE || l.hotFlashes > 0) MenopauseLogSection(l) { l = it }
             Section(t("Ruh hali")) {
                 MultiChips(MedDb.moods.filter { !teen || !it.startsWith("Libido") }, l.moods) { l = l.copy(moods = it) }
                 Stepper(t("Stres"), l.stress, 0..5) { l = l.copy(stress = it) }

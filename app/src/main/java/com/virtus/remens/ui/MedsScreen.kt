@@ -478,6 +478,19 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
                         Text("${c.name}  ·  ${t(c.source)}", Modifier.fillMaxWidth().clickable { apply(c); query = "" }.padding(vertical = 4.dp),
                             color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
                     }
+                    if (sugg.isEmpty() && query.length >= 4) {
+                        var rxBusy by remember { mutableStateOf(false) }
+                        var rxMsg by remember(query) { mutableStateOf("") }
+                        OutlinedButton(enabled = !rxBusy, onClick = {
+                            rxBusy = true
+                            scope.launch {
+                                val c = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.virtus.remens.scan.RxNorm.lookup(query) }
+                                rxBusy = false
+                                if (c != null) { apply(c.copy(name = m.name.ifBlank { c.name })); autoFilled = c.source; query = "" } else rxMsg = t("Uluslararası kaynakta da bulunamadı.")
+                            }
+                        }) { Text(if (rxBusy) t("Aranıyor…") else "🌐 " + t("Uluslararası kaynakta ara")) }
+                        if (rxMsg.isNotEmpty()) Text(rxMsg, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 TextF(t("Doz (ör. 1 tablet, 500 mg, 5 ml)"), m.doseText) { m = m.copy(doseText = it) }
                 info?.info?.takeIf { it.isNotBlank() }?.let { Text("ℹ $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
@@ -555,8 +568,10 @@ fun MedEditScreen(data: AppData, id: String?, nav: Nav) {
                 Section(t("Stok ve son kullanma")) {
                     NumField(t("Elimdeki adet (boş = takip etme)"), stockText, Modifier.fillMaxWidth(), decimal = false) { stockText = it }
                     Stepper(t("Her dozda kullanılan adet"), m.perDose, 1..10) { m = m.copy(perDose = it) }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         DateButton(t("Son kullanma"), m.expiry.toDate()) { m = m.copy(expiry = it.toString()) }
+                        DateButton(t("Reçete bitişi"), m.rxUntil.toDate()) { m = m.copy(rxUntil = it.toString()) }
+                        if (m.rxUntil.isNotBlank()) TextButton(onClick = { m = m.copy(rxUntil = "") }) { Text("✕") }
                         if (m.expiry.isNotBlank()) TextButton(onClick = { m = m.copy(expiry = "") }) { Text(t("Temizle")) }
                     }
                 }

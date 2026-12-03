@@ -62,6 +62,8 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
     val ctx = LocalContext.current
     val s = data.settings
     var pinDialog by remember { mutableStateOf(false) }
+    var qrOpen by remember { mutableStateOf(false) }
+    if (qrOpen) QrDialog { qrOpen = false }
     var wipeDialog by remember { mutableStateOf(false) }
     var pwMode by remember { mutableStateOf<String?>(null) } // "export" | "import"
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
@@ -93,6 +95,7 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
 
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text(t("Ben"), Modifier.padding(16.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        ModeSelector(data)
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = { nav.push(Route.Sub("assistant")) }) { Text(t("Asistan")) }
             FilledTonalButton(onClick = { nav.push(Route.Sub("edu")) }) { Text(t("Bilgi kütüphanesi")) }
@@ -172,6 +175,7 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
             Stepper(t("Regl yaklaşıyor (kaç gün önce)"), s.periodSoonDays, 1..7, suffix = t(" gün")) { v -> Actions.settings { it.copy(periodSoonDays = v) } }
             Stepper(t("Ped/tampon hatırlatma"), s.tamponHours, 2..8, suffix = t(" sa")) { v -> Actions.settings { it.copy(tamponHours = v) } }
             Stepper(t("İlaç erteleme"), s.snoozeMin, 5..60, step = 5, suffix = t(" dk")) { v -> Actions.settings { it.copy(snoozeMin = v) } }
+            SwitchRow(t("Alarm gibi tam ekran ilaç hatırlatması"), s.medAlarm, t("Ekran kilitliyken de fotoğraflı hatırlatma açılır; Aldım/Ertele/Atla tek dokunuş")) { on -> Actions.settings { it.copy(medAlarm = on) } }
             if (s.has(Module.WATER)) {
                 Stepper(t("Su hedefi"), s.waterGoal, 1000..4000, step = 250, suffix = t(" ml")) { v -> Actions.settings { it.copy(waterGoal = v) } }
                 Stepper(t("Bardak"), s.waterStep, 100..750, step = 50, suffix = t(" ml")) { v -> Actions.settings { it.copy(waterStep = v) } }
@@ -221,11 +225,12 @@ fun SettingsScreen(data: AppData, nav: Nav, modifier: Modifier) {
                         catch (e: Exception) { Toast.makeText(ctx, t("Rapor oluşturulamadı"), Toast.LENGTH_SHORT).show() }
                     }) { Text(tf("Son {0} ay", mo)) }
                 }
+                OutlinedButton(onClick = { qrOpen = true }) { Text("▦ " + t("QR ile doktora göster")) }
             }
         }
 
         Section(t("Hakkında")) {
-            Text(t("ReMeNS 2.8 · ViRTuS"), fontWeight = FontWeight.Medium)
+            Text(t("ReMeNS 3.0 · ViRTuS"), fontWeight = FontWeight.Medium)
             Text(DISCLAIMER, style = MaterialTheme.typography.bodySmall)
             Text(t("KVKK: Sağlık verilerin özel nitelikli kişisel veridir. ReMeNS verileri yalnızca cihazında, şifreli olarak saklar; sunucuya göndermez, reklam veya analiz SDK'sı içermez. Verilerini istediğin an yedekleyebilir veya kalıcı olarak silebilirsin."),
                 style = MaterialTheme.typography.bodySmall)

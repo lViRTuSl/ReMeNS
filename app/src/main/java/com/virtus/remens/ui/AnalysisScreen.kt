@@ -36,6 +36,7 @@ fun AnalysisScreen(data: AppData, modifier: Modifier) {
                 Kv(t("Ovulasyon kaynağı"), com.virtus.remens.data.L.t(info.ovulationSource))
             }
         }
+        if (s.cycleOn) PatternsCard(data, max = 8)
         if (s.cycleOn) Section(t("Döngü süreleri (son 12)")) {
             val l = info.cycleLengths.takeLast(12)
             BarChart(l.map { it.toFloat() }, l.map { "${it}" }, Pal.period, band = 21f..35f, highlight = { it < 21f || it > 35f })

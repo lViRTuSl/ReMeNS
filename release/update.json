@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "2.8.0",
+  "versionCode": 11,
+  "versionName": "3.0.0",
   "apk": "ReMeNS.apk",
-  "notes": "Cihazdaki Gemini Nano (Android AICore) desteği: ilaç kutusu fotoğrafı internetsiz tanınır, asistan telefonda yanıt verir. Desteklemeyen telefonlarda bulut Gemini / yerel yöntem kullanılır.",
-  "notesEn": "On-device Gemini Nano (Android AICore): medicine box photos recognised offline, assistant answers on the phone. Unsupported phones fall back to cloud Gemini / local methods."
+  "notes": "Gebelik ve menopoz modları, kişisel örüntüler, %80 olasılıklı regl tahmini, sesle kayıt, QR'lı doktor raporu, reçete/eczane hatırlatmaları, kilit ekranında hızlı ilaç işaretleme ve tam ekran alarm, 2 yeni küçük widget, uluslararası ilaç kaynağı (RxNorm).",
+  "notesEn": "Pregnancy and menopause modes, personal patterns, 80% period prediction window, voice logging, doctor report with QR, prescription/pharmacy reminders, lock-screen quick dose actions and full-screen alarm, 2 new small widgets, international drug source (RxNorm)."
 }

@@ -56,6 +56,11 @@ object PdfReport {
         }
 
         fun space(px: Float = 8f) { y += px }
+        /** Sağ üst köşeye görsel (ilk sayfa QR). */
+        fun corner(b: android.graphics.Bitmap, size: Float) {
+            if (page == null) newPage()
+            page!!.canvas.drawBitmap(b, null, android.graphics.RectF(w - m - size, m - 8f, w - m, m - 8f + size), null)
+        }
         fun finish() { page?.let { doc.finishPage(it) } }
     }
 
@@ -67,7 +72,8 @@ object PdfReport {
         val wr = Writer(doc)
         val s = d.settings
 
-        wr.line(t("ReMeNS Sağlık Raporu"), wr.title, 6f)
+        runCatching { wr.corner(qr(summaryText(d), 300), 92f) }
+        wr.line(com.virtus.remens.data.L.brand + " · " + t("Sağlık Raporu"), wr.title, 6f)
         wr.line(tf("Oluşturma: {0} · Kapsam: son {1} ay ({2} – {3})", today, months, from, today), wr.small)
         wr.line(t("Bu rapor kullanıcının kendi kayıtlarından oluşturulmuştur; tanı amacı taşımaz."), wr.small)
         wr.space()
@@ -117,6 +123,23 @@ object PdfReport {
         periodLogs.forEach { l -> l.moods.forEach { moods[it] = (moods[it] ?: 0) + 1 } }
         if (moods.isNotEmpty()) wr.line(t("Ruh hali: ") + moods.toList().sortedByDescending { it.second }.take(12).joinToString { "${com.virtus.remens.data.L.t(it.first)} (${it.second})" })
         CycleEngine.insights(d, info).forEach { wr.line("• ${it}") }
+        val pats = com.virtus.remens.domain.Patterns.find(d) .map { it.text } + com.virtus.remens.domain.Patterns.lifestyle(d)
+        if (pats.isNotEmpty()) { wr.space(4f); wr.line(t("Tekrarlayan örüntüler"), wr.head); pats.forEach { wr.line("• $it") } }
+        if (s.goal == com.virtus.remens.data.Goal.PREGNANT) CycleEngine.pregnancyWeek(d)?.let { w ->
+            wr.space(4f); wr.line(t("Gebelik"), wr.head)
+            wr.line(tf("{0}. hafta {1}. gün · Tahmini doğum: {2}", w.first, w.second, CycleEngine.dueDate(d) ?: "-"))
+            com.virtus.remens.domain.Pregnancy.visits.forEach { v -> wr.line("${if (v.id in s.pregDone) "✓" else "○"} ${v.title} (${v.from}–${v.to})") }
+        }
+        if (s.goal == com.virtus.remens.data.Goal.PERIMENOPAUSE) {
+            val mp = com.virtus.remens.domain.Menopause.summary(d)
+            wr.space(4f); wr.line(t("Menopoz geçişi"), wr.head)
+            wr.line(tf("Son reglden bu yana: {0} gün · Sıcak basması: günde {1} · Gece terlemesi (7 gün): {2}", mp.daysSinceLast ?: "-", "%.1f".format(mp.flashesWeek), mp.sweatNights))
+            if (mp.postMenoBleed) wr.line("‼ " + t("12 ay aradan sonra kanama kaydı var."))
+        }
+        if (s.gender == "male") {
+            val sc = com.virtus.remens.domain.Screenings.status(s)
+            if (sc.isNotEmpty()) { wr.space(4f); wr.line(t("Sağlık taramaları"), wr.head); sc.forEach { wr.line("${if (it.due) "○" else "✓"} ${it.s.title}") } }
+        }
         wr.space()
 
         wr.line(t("İlaçlar ve takviyeler"), wr.head)
@@ -128,7 +151,8 @@ object PdfReport {
             wr.line(tf("• {0}{1} ({2}) · {3} · {4} · dönemde alınan: {5}", m.name, if (m.strength.isNotBlank()) " ${m.strength}" else "", m.ingredient.ifBlank { "-" }, m.doseText, plan, prnCount))
         }
         MedEngine.adherence(d, info, 30)?.let { wr.line(tf("Son 30 gün ilaç uyumu: %{0}", it)) }
-        MedEngine.warnings(d).filter { it.level >= 2 }.forEach { wr.line("⚠ ${it.title}: ${it.text}") }
+        MedEngine.warnings(d).filter { it.level >= 1 }.sortedByDescending { it.level }.forEach { wr.line((if (it.level >= 3) "‼ " else "⚠ ") + "${it.title}: ${it.text}") }
+        active.filter { it.rxUntil.isNotBlank() }.forEach { wr.line(tf("Reçete bitişi – {0}: {1}", it.name, it.rxUntil)) }
         wr.space()
 
         val bp = periodLogs.filter { it.sys != null }.sortedBy { it.date }.takeLast(10)
@@ -151,6 +175,37 @@ object PdfReport {
         f.outputStream().use { doc.writeTo(it) }
         doc.close()
         return f
+    }
+
+    /** QR için kısa, okunabilir özet (≈1000 karakter sınırı). */
+    fun summaryText(d: AppData): String {
+        val s = d.settings
+        val info = CycleEngine.analyze(d)
+        val sb = StringBuilder()
+        sb.append(com.virtus.remens.data.L.brand).append(" · ").append(LocalDate.now()).append('\n')
+        if (s.birthYear > 0) sb.append(t("Doğum yılı")).append(": ").append(s.birthYear).append('\n')
+        if (s.allergies.isNotEmpty()) sb.append(t("Alerjiler")).append(": ").append(s.allergies.joinToString()).append('\n')
+        if (d.emergency.bloodType.isNotBlank()) sb.append(t("Kan grubu")).append(": ").append(d.emergency.bloodType).append('\n')
+        if (s.cycleOn && s.goal == com.virtus.remens.data.Goal.PREGNANT) CycleEngine.pregnancyWeek(d)?.let { sb.append(tf("Gebelik: {0}. hafta", it.first)).append('\n') }
+        else if (s.cycleOn && info.hasData) sb.append(tf("SAT: {0} · Döngü ort. {1} gün", info.lastStart, "%.0f".format(info.avgCycle))).append('\n')
+        val meds = d.meds.filter { it.active }
+        if (meds.isNotEmpty()) {
+            sb.append(t("İlaçlar")).append(":\n")
+            meds.take(12).forEach { m -> sb.append("- ").append(m.name.take(40)).append(if (m.ingredient.isNotBlank()) " (${m.ingredient.take(30)})" else "").append(" ").append(m.doseText.take(20)).append('\n') }
+        }
+        MedEngine.warnings(d).filter { it.level >= 2 }.take(3).forEach { sb.append("! ").append(it.title).append('\n') }
+        val sym = d.logs.values.filter { LocalDate.parse(it.date).isAfter(LocalDate.now().minusMonths(3)) }.flatMap { it.symptoms }.groupingBy { it }.eachCount()
+            .toList().sortedByDescending { it.second }.take(5)
+        if (sym.isNotEmpty()) sb.append(t("Sık belirtiler")).append(": ").append(sym.joinToString { "${t(it.first)} (${it.second})" }).append('\n')
+        return sb.toString().take(1100)
+    }
+
+    /** ZXing ile QR bitmap. */
+    fun qr(text: String, size: Int): android.graphics.Bitmap {
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size,
+            mapOf(com.google.zxing.EncodeHintType.CHARACTER_SET to "UTF-8", com.google.zxing.EncodeHintType.MARGIN to 1))
+        val px = IntArray(size * size) { i -> if (m[i % size, i / size]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+        return android.graphics.Bitmap.createBitmap(px, size, size, android.graphics.Bitmap.Config.ARGB_8888)
     }
 
     fun share(ctx: Context, f: File) {

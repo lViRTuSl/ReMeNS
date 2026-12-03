@@ -125,6 +125,32 @@ class EngineTest {
         assertNull(Screenings.status(Settings(gender = "male", birthYear = 2000), today).firstOrNull { it.s.id == "psa" })
     }
 
+    @Test fun patternsAndPrediction() {
+        L.apply(Settings(lang = "tr"))
+        val base = LocalDate.of(2026, 1, 1)
+        val starts = listOf(0, 28, 57, 85, 113, 141, 200).map { base.plusDays(it.toLong()) } // son döngü aykırı (59 gün)
+        val periods = starts.map { PeriodRecord(start = it.toString(), end = it.plusDays(4).toString()) }
+        val logs = HashMap<String, DayLog>()
+        for (d in 0..141) { val day = base.plusDays(d.toLong()); logs[day.toString()] = DayLog(day.toString()) }
+        starts.drop(1).take(5).forEach { st -> val h = st.minusDays(2).toString(); logs[h] = logs[h]!!.copy(symptoms = setOf("Baş ağrısı")) }
+        val d = AppData(settings = Settings(onboarded = true), periods = periods, logs = logs)
+        val p = Patterns.find(d)
+        assertTrue(p.any { it.item == "Baş ağrısı" && it.offset in -3..-1 })
+        assertEquals(listOf(28, 29, 28, 28, 28), CycleEngine.robust(listOf(28, 29, 28, 28, 28, 59)))
+        assertTrue(CycleEngine.analyze(d, starts.last().plusDays(3)).avgCycle < 30)
+    }
+
+    @Test fun voiceRules() {
+        L.apply(Settings(lang = "tr"))
+        val d = AppData(meds = listOf(Medication(id = "p", name = "Parol 500 mg", ingredient = "parasetamol", type = ScheduleType.PRN)))
+        val r = Voice.rules(d, "Başım ağrıyor, parol içtim, 2 bardak su ve regl oldum")
+        assertTrue("Baş ağrısı" in r.symptoms)
+        assertEquals(setOf("p"), r.meds)
+        assertEquals(400, r.waterMl)
+        assertEquals("start", r.period)
+        assertNotNull(Pregnancy.size(20))
+    }
+
     @Test fun maleMode() {
         val d = base().copy(settings = Settings(onboarded = true, gender = "male", cycleOn = false, lang = "tr"))
         val info = CycleEngine.analyze(d, today)

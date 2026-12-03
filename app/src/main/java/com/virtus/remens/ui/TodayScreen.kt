@@ -103,6 +103,7 @@ fun TodayScreen(data: AppData, nav: Nav, modifier: Modifier) {
                         Text(pregnancyTip(w.first), style = MaterialTheme.typography.bodySmall)
                     }
                 }
+                PregnancyExtras(data)
             } else {
                 val hero = LocalHeroColors.current
                 androidx.compose.material3.Card(
@@ -131,7 +132,7 @@ fun TodayScreen(data: AppData, nav: Nav, modifier: Modifier) {
                 }
                 }
                 if (info.hasData) Text(
-                    tf("Tahmin: {0} (±{1} gün) · Güven %{2}", info.nextStart.short(), info.rangeDays, info.confidence),
+                    tf("%80 olasılıkla {0} – {1} · Güven %{2}", info.nextStart.minusDays(info.rangeDays.toLong()).short(), info.nextStart.plusDays(info.rangeDays.toLong()).short(), info.confidence),
                     Modifier.fillMaxWidth().padding(top = 4.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -144,10 +145,14 @@ fun TodayScreen(data: AppData, nav: Nav, modifier: Modifier) {
                 }
                 if (s.cycleOn && info.inPeriod && s.on(RType.TAMPON)) FilledTonalButton(onClick = { Actions.tamponNow() }) { Text(t("Ped/tampon taktım")) }
                 FilledTonalButton(onClick = { nav.push(Route.Log(today.toString())) }) { Text(if (log == null) t("Bugünü kaydet") else t("Kaydı düzenle")) }
+                VoiceButton()
                 AssistChip(onClick = { nav.push(Route.Sub("assistant")) }, label = { Text(t("Asistana sor")) })
                 AssistChip(onClick = { nav.push(Route.Sub("guide")) }, label = { Text("? " + t("Yardım")) })
             }
         }
+        if (s.cycleOn && s.goal == Goal.PERIMENOPAUSE) item { MenopauseCard(data) { nav.push(Route.Log(today.toString())) } }
+        item { PharmacyCard(data) }
+        if (s.cycleOn && s.goal != Goal.PREGNANT) item { PatternsCard(data) }
         val dueScreens = com.virtus.remens.domain.Screenings.status(s).filter { it.due }
         if (dueScreens.isNotEmpty()) item {
             Section("🩺 " + t("Sağlık taraması zamanı"), accent = Pal.warn) {

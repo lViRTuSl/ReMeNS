@@ -22,6 +22,19 @@ Sürüm APK'ları `keystore/remens-release.jks` ile imzalanır; şifreler `keyst
 - `widget/` ana ekran widget'ı, `report/` doktor için PDF raporu
 - `health/` Health Connect, `wear/` saat köprüsü, `scan/` barkod ve metin tanıma, `assistant/`, `importer/`, `edu/`
 
+## 3.0
+- **Mod seçimi** (Ben ekranının en üstünde): Döngü · Gebelik · Menopoz.
+- **Gebelik modu:** trimester, haftalık bebek boyutu, T.C. Sağlık Bakanlığı rehberine göre doğum öncesi kontrol takvimi (işaretlenebilir, haftası gelince bildirim); riskli ilaç uyarıları otomatik.
+- **Menopoz modu:** sıcak basması / gece terlemesi / uyku kalitesi kaydı, haftalık eğilim, 12 ay sayacı, menopoz sonrası kanama uyarısı.
+- **Akıllı tahmin:** aykırı döngüler ayıklanır, kişisel luteal faz LH/BBT kayıtlarından öğrenilir, tahmin "%80 olasılıkla A – B" aralığıyla gösterilir.
+- **Kişisel örüntüler:** "Baş ağrısı reglden ~2 gün önce artıyor", uyku/alkol/su/kafein ilişkileri; Nano ile yorum.
+- **Sesle kayıt:** "Başım ağrıyor, parol içtim, 2 bardak su" → semptom, ağrı, ilaç dozu, su, regl başlangıcı; kurallar + cihazdaki Gemini Nano, kaydetmeden önce onay.
+- **Doktor raporu:** PDF'e örüntüler, tüm etkileşim uyarıları, gebelik/menopoz/tarama bölümleri ve QR; uygulamada "QR ile doktora göster".
+- **Eczane:** reçete bitiş tarihi, stok/reçete bildirimlerinde "Yakın eczane" düğmesi, Bugün ekranında eczane kartı.
+- **Kilit ekranı:** gizli modda da Aldım/Ertele/Atla düğmeleri; isteğe bağlı tam ekran alarm.
+- **Widget'lar:** Sıradaki doz ve Döngü günü (2x1, Android 12+ Material You renkleri).
+- **Uluslararası ilaç kaynağı:** ABD NLM RxNorm/RxClass — TİTCK'da olmayan ilaçlarda etken madde ve ATC sınıfı.
+
 ## 2.8
 - Cihazdaki Gemini Nano (Android AICore, ML Kit GenAI Prompt API) desteği. Ben > Asistan ve yapay zekâ > "Cihazdaki Gemini Nano".
 - İlaç kutusu fotoğrafı: barkod yoksa fotoğraf + OCR metni Nano'ya verilir; ad, etken madde, doz, form ve son kullanma tarihi çıkarılır, sonuç TİTCK listesiyle eşleştirilir (ATC dahil). Veri telefondan çıkmaz.

@@ -92,6 +92,11 @@ object Actions {
         // ATC kodu yoksa TİTCK listesinden bul (etkileşim kontrolü için)
         val m = if (med.atc.isBlank()) runCatching { med.copy(atc = com.virtus.remens.data.DrugList.findAtc(Repo.appContext, med.name, med.ingredient, med.barcode)) }.getOrDefault(med) else med
         saveMedData(m, pid)
+        // TİTCK'da yoksa uluslararası kaynaktan (RxNorm) ATC sınıfını arka planda doldur
+        if (m.atc.isBlank() && (m.ingredient.isNotBlank() || m.name.isNotBlank())) Thread {
+            val a = runCatching { com.virtus.remens.scan.RxNorm.atcFor(m.ingredient.ifBlank { m.name }) }.getOrDefault("")
+            if (a.isNotBlank()) Repo.updateOf(pid) { d -> d.copy(meds = d.meds.map { if (it.id == m.id && it.atc.isBlank()) it.copy(atc = a) else it }) }
+        }.start()
     }
 
     private fun saveMedData(m: Medication, pid: String) = Repo.updateOf(pid) { d ->

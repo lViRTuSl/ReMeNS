@@ -40,7 +40,7 @@ object Notifier {
     fun show(
         ctx: Context, id: Int, channel: String, rawTitle: String, text: String,
         actions: List<NotificationCompat.Action> = emptyList(), tab: Int = 0, pid: String = Repo.activeId,
-        picture: android.graphics.Bitmap? = null, extras: Map<String, String> = emptyMap()
+        picture: android.graphics.Bitmap? = null, extras: Map<String, String> = emptyMap(), fullScreen: Boolean = false
     ) {
         val nmc = NotificationManagerCompat.from(ctx)
         if (!nmc.areNotificationsEnabled()) return
@@ -60,16 +60,20 @@ object Notifier {
         b
             .setPriority(if (channel == CH_MEDS || channel == CH_ALERT) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
         actions.forEach { b.addAction(it) }
+        if (fullScreen) b.setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setFullScreenIntent(openApp(ctx, tab, extras, id + 50_000), true)
         if (discreet) {
             b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            // Kilit ekranında içerik gizli kalır ama hızlı işlem düğmeleri kullanılabilir
             b.setPublicVersion(
                 NotificationCompat.Builder(ctx, channel)
                     .setSmallIcon(R.drawable.ic_stat)
-                    .setContentTitle(t("ReMeNS"))
+                    .setContentTitle(com.virtus.remens.data.L.brand)
                     .setContentText(t("Bir hatırlatman var"))
+                    .also { pb -> actions.forEach { pb.addAction(it) } }
                     .build()
             )
-        }
+        } else b.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         try { nmc.notify(id, b.build()) } catch (_: SecurityException) { }
     }
 

@@ -50,7 +50,8 @@ class AlarmReceiver : BroadcastReceiver() {
                             action(ctx, t("Atla"), ActionReceiver.SKIP, pid, medId, slot, nid, 3)
                         ), tab = 2, pid = pid,
                         picture = com.virtus.remens.data.MedPhoto.load(ctx, medId),
-                        extras = mapOf("dose_pid" to pid, "dose_med" to medId, "dose_slot" to slot)
+                        extras = mapOf("dose_pid" to pid, "dose_med" to medId, "dose_slot" to slot),
+                        fullScreen = s.medAlarm && !followUp
                     )
                 }
             }
@@ -122,6 +123,10 @@ object Checks {
         val today = info.today
         var id = Scheduler.offset(pid) + 200
         fun n(ch: String, title: String, text: String, tab: Int = 0) = Notifier.show(ctx, id++, ch, title, text, tab = tab, pid = pid)
+        val pharmacy = NotificationCompat.Action(0, "🗺️ " + t("Yakın eczane"), android.app.PendingIntent.getActivity(ctx, 9100,
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(t("nöbetçi eczane")))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            android.app.PendingIntent.FLAG_IMMUTABLE))
+        fun np(title: String, text: String) = Notifier.show(ctx, id++, Notifier.CH_MEDS, title, text, listOf(pharmacy), tab = 2, pid = pid)
 
         if (s.cycleOn && info.hasData && s.goal != Goal.PREGNANT) {
             if (s.on(RType.PERIOD_SOON) && info.daysUntil == s.periodSoonDays && !info.inPeriod)
@@ -161,7 +166,12 @@ object Checks {
         }
         if (s.on(RType.STOCK)) d.meds.filter { it.active }.forEach { m ->
             val left = MedEngine.stockDaysLeft(m, info)
-            if (left != null && left in setOf(7, 3, 1, 0)) n(Notifier.CH_MEDS, tf("{0} stoğu azalıyor", m.name), tf("Yaklaşık {0} günlük kaldı ({1} adet). Eczaneye uğramayı unutma.", left, m.stock), 2)
+            if (left != null && left in setOf(7, 3, 1, 0)) np("🛒 " + tf("{0} stoğu azalıyor", m.name), tf("Yaklaşık {0} günlük kaldı ({1} adet). Eczaneye uğramayı unutma.", left, m.stock))
+            if (m.rxUntil.isNotBlank()) {
+                val rd = CycleEngine.between(today, LocalDate.parse(m.rxUntil))
+                if (rd in setOf(14, 7, 3, 0)) np("📄 " + tf("{0} reçetesi bitiyor", m.name),
+                    if (rd == 0) t("Reçetenin son günü. Yenilemek için hekimine başvur.") else tf("Reçetenin bitmesine {0} gün kaldı. Yenileme randevusunu planla.", rd))
+            }
             if (m.expiry.isNotBlank()) {
                 val days = CycleEngine.between(today, LocalDate.parse(m.expiry))
                 if (days in setOf(30, 7, 1, 0)) n(Notifier.CH_MEDS, tf("{0} son kullanma tarihi", m.name),
@@ -171,6 +181,10 @@ object Checks {
                 if (e == today) n(Notifier.CH_MEDS, tf("{0} kurunun son günü", m.name), t("Bugünkü dozları tamamla. Doktorun aksini söylemedikçe kuru yarıda bırakma."), 2)
             }
         }
+        if (s.gender != "male" && s.goal == Goal.PREGNANT && s.on(RType.APPOINTMENT))
+            com.virtus.remens.domain.Pregnancy.startingThisWeek(d).forEach { v ->
+                n(Notifier.CH_CYCLE, "🤰 " + t("Gebelik kontrolü zamanı"), tf("{0} ({1}–{2}. haftalar). Randevunu planla.", v.title, v.from, v.to), 0)
+            }
         if (s.on(RType.RED_FLAG)) {
             val fresh = CycleEngine.alerts(d, info).filter { it.level >= 2 && it.key !in s.alertedKeys }
             fresh.forEach { n(Notifier.CH_ALERT, it.title, it.text) }

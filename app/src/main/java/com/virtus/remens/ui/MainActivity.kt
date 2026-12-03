@@ -71,6 +71,7 @@ class MainActivity : FragmentActivity() {
     private fun readDose(i: Intent?) {
         val med = i?.getStringExtra("dose_med") ?: return
         doseReq.value = DoseRequest(i.getStringExtra("dose_pid") ?: Repo.activeId, med, i.getStringExtra("dose_slot") ?: "")
+        if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         com.virtus.remens.notify.Notifier.cancel(this, com.virtus.remens.notify.Scheduler.offset(doseReq.value!!.pid) + com.virtus.remens.notify.Scheduler.medCode(med))
     }
     private var stoppedAt = 0L
@@ -115,6 +116,7 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         com.virtus.remens.ai.Nano.onBackground()
+        if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(false); setTurnScreenOn(false) }
         stoppedAt = SystemClock.elapsedRealtime()
     }
 

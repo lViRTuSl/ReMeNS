@@ -80,7 +80,8 @@ object CycleEngine {
         val s = data.settings
         val st = starts(data)
         val lengths = st.zipWithNext { a, b -> between(a, b) }
-        val usable = lengths.filter { it in 18..60 }.takeLast(12)
+        val usable = robust(lengths.filter { it in 18..60 }.takeLast(12))
+        val luteal = learnedLuteal(data) ?: s.luteal
         val prior = s.avgCycle.toDouble()
         val avg: Double = if (usable.isEmpty()) prior else {
             var ws = 0.0; var vs = 0.0
@@ -102,14 +103,14 @@ object CycleEngine {
         val lastStart = st.lastOrNull()
         if (lastStart == null) {
             val next = today.plusDays(s.avgCycle.toLong())
-            val ov = next.minusDays(s.luteal.toLong())
+            val ov = next.minusDays(luteal.toLong())
             return CycleInfo(today, null, 0, prior, 3.0, avgPeriod, next, 3, ov, "Takvim", ov.minusDays(5), ov.plusDays(1),
                 false, 0, Phase.UNKNOWN, 0, between(today, next), 0, emptyList(), emptyList(), false)
         }
 
         val cycleDay = between(lastStart, today) + 1
         var predicted = lastStart.plusDays(avg.roundToLong())
-        var ov = predicted.minusDays(s.luteal.toLong())
+        var ov = predicted.minusDays(luteal.toLong())
         var src = "Takvim"
 
         // LH testi ile tespit
@@ -119,7 +120,7 @@ object CycleEngine {
         // Bazal ateş (3-üzeri-6 kuralı) ile doğrulama
         bbtShift(cycleLogs)?.let { ov = it.minusDays(1); src = "Bazal ateş (doğrulandı)" }
         if (src != "Takvim") {
-            val byOv = ov.plusDays(s.luteal.toLong())
+            val byOv = ov.plusDays(luteal.toLong())
             if (byOv.isAfter(lastStart.plusDays(15))) predicted = byOv
         }
 
@@ -137,14 +138,35 @@ object CycleEngine {
             today.isBefore(ov) -> Phase.FOLLICULAR
             else -> Phase.LUTEAL
         }
-        val conf = if (usable.size < 2) 40 else (95 - sd * 8).roundToInt().coerceIn(30, 95)
-        val range = max(1, sd.roundToInt()).coerceAtMost(7)
+        // %80 olasılık aralığı (normal dağılım, z=1.28); vücut sinyali (LH/BBT) varsa daralır
+        val signal = src != "Takvim"
+        val conf = if (usable.size < 2) 40 else ((95 - sd * 8) + if (signal) 10 else 0).roundToInt().coerceIn(30, 97)
+        val range = (if (signal) 1.0 else 1.28 * sd).roundToInt().coerceIn(1, 7)
 
         return CycleInfo(
             today, lastStart, cycleDay, avg, sd, avgPeriod, predicted, range, ov, src,
             ov.minusDays(5), ov.plusDays(1), inPeriod, if (inPeriod) cycleDay else 0, phase,
             lateDays, daysUntil, conf, lengths.filter { it in 10..120 }, pLens, true
         )
+    }
+
+    /** Aykırı döngüleri (hastalık, ilaç vb.) medyan mutlak sapma ile ayıklar. */
+    fun robust(v: List<Int>): List<Int> {
+        if (v.size < 4) return v
+        val med = v.sorted()[v.size / 2]
+        val mad = v.map { kotlin.math.abs(it - med) }.sorted()[v.size / 2].coerceAtLeast(2)
+        return v.filter { kotlin.math.abs(it - med) <= 3 * mad }
+    }
+
+    /** Geçmiş döngülerde LH/BBT ile bulunan ovulasyondan kişisel luteal faz süresini öğrenir. */
+    fun learnedLuteal(data: AppData): Int? {
+        val st = starts(data)
+        val vals = st.zipWithNext().mapNotNull { (a, b) ->
+            val logs = data.logs.values.filter { val x = d(it.date); !x.isBefore(a) && x.isBefore(b) }.sortedBy { it.date }
+            val ov = bbtShift(logs)?.minusDays(1) ?: logs.firstOrNull { it.lh == 2 }?.let { d(it.date).plusDays(1) }
+            ov?.let { between(it, b) }?.takeIf { it in 9..17 }
+        }.takeLast(6)
+        return if (vals.size >= 2) vals.average().roundToInt() else null
     }
 
     /** 3-üzeri-6 kuralı: önceki 6 ölçümden yüksek 3 ardışık ölçüm, 3.sü en az 0,2 °C yüksek. */

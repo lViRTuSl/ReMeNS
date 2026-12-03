@@ -4,4 +4,6 @@
     <string name="app_name_male">ReMaNS</string>
     <string name="disguise_name">Notlarım</string>
     <string name="widget_desc">Sonraki regl, faz ve bugünün ilaçları</string>
+    <string name="widget_dose_desc">Sıradaki ilaç dozu</string>
+    <string name="widget_cycle_desc">Döngü günü / gebelik haftası</string>
 </resources>

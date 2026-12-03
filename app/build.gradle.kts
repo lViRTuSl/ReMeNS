@@ -18,8 +18,8 @@ android {
         applicationId = "com.virtus.remens"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.8.0"
+        versionCode = 11
+        versionName = "3.0.0"
     }
     signingConfigs {
         if (keyProps.getProperty("storeFile") != null) create("release") {
@@ -66,6 +66,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
+    implementation("com.google.zxing:core:3.5.3")
 }
 
 kotlin {

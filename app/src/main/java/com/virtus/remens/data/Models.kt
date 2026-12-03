@@ -127,6 +127,8 @@ data class Settings(
     val lastHealthSync: Long = 0,
     val aiEnabled: Boolean = false,
     val nanoOn: Boolean = true,
+    val pregDone: Set<String> = emptySet(),
+    val medAlarm: Boolean = false,
     val aiKey: String = "",
     val aiModel: String = "gemini-2.5-flash",
     val autoBackupUri: String = "",
@@ -183,7 +185,10 @@ data class DayLog(
     val note: String = "",
     val tamponAt: Long = 0,
     val steps: Int = 0,
-    val heartRate: Int? = null
+    val heartRate: Int? = null,
+    val hotFlashes: Int = 0,
+    val nightSweat: Int = 0,
+    val sleepQ: Int = 0
 )
 
 @Serializable
@@ -217,7 +222,8 @@ data class Medication(
     val remind: Boolean = true,
     val notes: String = "",
     val barcode: String = "",
-    val atc: String = ""
+    val atc: String = "",
+    val rxUntil: String = ""
 )
 
 @Serializable

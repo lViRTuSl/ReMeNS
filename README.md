@@ -22,6 +22,9 @@ Sürüm APK'ları `keystore/remens-release.jks` ile imzalanır; şifreler `keyst
 - `widget/` ana ekran widget'ı, `report/` doktor için PDF raporu
 - `health/` Health Connect, `wear/` saat köprüsü, `scan/` barkod ve metin tanıma, `assistant/`, `importer/`, `edu/`
 
+## 3.0.1
+- Kullanma kılavuzuna 2.7–3.0 özellikleri için 11 yeni bölüm (TR/EN).
+
 ## 3.0
 - **Mod seçimi** (Ben ekranının en üstünde): Döngü · Gebelik · Menopoz.
 - **Gebelik modu:** trimester, haftalık bebek boyutu, T.C. Sağlık Bakanlığı rehberine göre doğum öncesi kontrol takvimi (işaretlenebilir, haftası gelince bildirim); riskli ilaç uyarıları otomatik.

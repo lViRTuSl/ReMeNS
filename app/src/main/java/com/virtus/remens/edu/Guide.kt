@@ -152,6 +152,111 @@ object Guide {
             "Set up automatic backup: ReMeNS writes an encrypted backup over the same file every week.",
             "On a new phone install ReMeNS, finish setup, then Me > Restore from backup, pick the file and enter your password.",
             "Coming from another app? Me > Health records > Import from another app."
+        )),
+        GuideItem("🌗", "Mod seçimi: Döngü, Gebelik, Menopoz", listOf(
+            "Ben ekranının en üstündeki kartlardan modunu seç.",
+            "Gebelik modunda son adet tarihini gir; hafta, trimester ve tahmini doğum tarihi hesaplanır.",
+            "Modu istediğin an değiştirebilirsin; kayıtların silinmez."
+        ), "Mode: Cycle, Pregnancy, Menopause", listOf(
+            "Pick your mode from the cards at the top of the Me screen.",
+            "In Pregnancy mode enter your last period date; week, trimester and due date are calculated.",
+            "You can switch modes any time; your logs are kept."
+        )),
+        GuideItem("🤰", "Gebelik modu", listOf(
+            "Bugün ekranında bebeğin haftalık boyutu ve kalan hafta görünür.",
+            "\"Doğum öncesi kontroller\" listesinde yaptırdıklarına dokunarak işaretle.",
+            "Bir kontrolün haftası gelince bildirim alırsın.",
+            "Gebelikte riskli ilaçlar için otomatik uyarı verilir; ilaç kullanmadan önce hekimine danış."
+        ), "Pregnancy mode", listOf(
+            "The Today screen shows your baby's weekly size and the weeks left.",
+            "Tap items in \"Antenatal check-ups\" to mark them done.",
+            "You get a notification when a check-up's week arrives.",
+            "Risky medicines in pregnancy are flagged automatically; ask your doctor before taking any."
+        )),
+        GuideItem("🌙", "Menopoz modu", listOf(
+            "Günlük kayıtta sıcak basması sayısını, gece terlemesini ve uyku kalitesini gir.",
+            "Bugün ekranında haftalık eğilim ve son reglden geçen gün sayısı görünür.",
+            "12 ay regl olmadıktan sonra kanama olursa uygulama uyarır; mutlaka hekime başvur."
+        ), "Menopause mode", listOf(
+            "In the daily log enter hot flashes, night sweats and sleep quality.",
+            "The Today screen shows the weekly trend and days since your last period.",
+            "If you bleed after 12 months without a period the app warns you; see a doctor."
+        )),
+        GuideItem("📈", "Tahminler ve örüntüler", listOf(
+            "Regl tahmini \"%80 olasılıkla 12 – 14 Ara\" gibi bir aralıkla gösterilir.",
+            "Ovulasyon testi ve bazal ateş girersen tahmin sana göre öğrenir ve daralır.",
+            "En az 3 döngü kayıttan sonra \"Senin örüntülerin\" kartı çıkar (ör. reglden önce baş ağrısı).",
+            "Telefonunda Gemini Nano varsa \"Yapay zekâ ile yorumla\" ile kısa öneriler alırsın."
+        ), "Predictions and patterns", listOf(
+            "Your period prediction is shown as a range such as \"80% likely Dec 12 – 14\".",
+            "Logging ovulation tests and BBT makes it learn your own cycle and narrows the range.",
+            "After at least 3 cycles of logs a \"Your patterns\" card appears (e.g. headache before your period).",
+            "If your phone has Gemini Nano, \"Interpret with AI\" gives short tips."
+        )),
+        GuideItem("🎙️", "Sesle kayıt", listOf(
+            "Bugün ekranında \"Sesle kaydet\"e dokun ve konuş: \"Başım ağrıyor, parol içtim, 2 bardak su\".",
+            "Anlaşılanlar listelenir; doğruysa \"Kaydet\"e dokun.",
+            "Belirti, ağrı, ilaç dozu, su ve regl başlangıcı/bitişi tanınır; cümle günlüğe not olarak da eklenir."
+        ), "Voice logging", listOf(
+            "Tap \"Log by voice\" on the Today screen and speak, e.g. \"Headache, took paracetamol, 2 glasses of water\".",
+            "What was understood is listed; tap \"Save\" if it's right.",
+            "Symptoms, pain, medicine doses, water and period start/end are recognised; the sentence is also saved as a note."
+        )),
+        GuideItem("💊", "İlaç hatırlatmaları: hızlı işlem ve alarm", listOf(
+            "Bildirimdeki Aldım / Ertele / Atla düğmeleri kilit ekranında da çalışır.",
+            "Ben > Hatırlatmalar > \"Alarm gibi tam ekran ilaç hatırlatması\"nı açarsan ekran kilitliyken fotoğraflı tam ekran açılır.",
+            "Ana ekrana \"Sıradaki doz\" ve \"Döngü günü\" widget'larını ekleyebilirsin (ana ekrana uzun bas > Widget'lar)."
+        ), "Medicine reminders: quick actions and alarm", listOf(
+            "Taken / Snooze / Skip buttons in the notification also work on the lock screen.",
+            "Turn on Me > Reminders > \"Full-screen alarm-style medicine reminder\" to open a full-screen photo reminder even when locked.",
+            "Add the \"Next dose\" and \"Cycle day\" widgets to your home screen (long-press home > Widgets)."
+        )),
+        GuideItem("🛒", "Stok, reçete ve eczane", listOf(
+            "İlaç ekranında elindeki adedi ve \"Reçete bitişi\" tarihini gir.",
+            "Stok veya reçete bitmek üzereyken bildirim gelir; \"Yakın eczane\" ile haritada eczaneleri açarsın.",
+            "Bugün ekranındaki \"Eczaneye uğra\" kartı bitmek üzere olanları listeler."
+        ), "Stock, prescriptions and pharmacy", listOf(
+            "Enter the count you have and the \"Prescription ends\" date on the medicine screen.",
+            "You get a notification when stock or a prescription is about to run out; \"Nearby pharmacy\" opens the map.",
+            "The \"Visit the pharmacy\" card on Today lists what's running low."
+        )),
+        GuideItem("🤖", "Fotoğraf ve yapay zekâ ile ilaç tanıma", listOf(
+            "İlaç eklerken kutunun fotoğrafını çek; barkod ve yazı okunur, form otomatik dolar.",
+            "Telefonunda Gemini Nano varsa tanıma internetsiz, telefonda yapılır (Ben > Asistan ve yapay zekâ).",
+            "TİTCK listesinde bulunmayan ilaçta \"Uluslararası kaynakta ara\" ile etken madde ve sınıf bulunur.",
+            "Sonucu her zaman kutuyla karşılaştır."
+        ), "Recognising medicines with photo and AI", listOf(
+            "When adding a medicine, take a photo of the box; barcode and text are read and the form fills in.",
+            "If your phone has Gemini Nano, recognition runs offline on the phone (Me > Assistant and AI).",
+            "For medicines not in the Turkish list, \"Search international source\" finds the ingredient and class.",
+            "Always compare the result with the box."
+        )),
+        GuideItem("⚠️", "İlaç etkileşim uyarıları", listOf(
+            "Eklediğin ilaçlar etken madde ve ilaç sınıfına (ATC) göre birbiriyle karşılaştırılır.",
+            "Ciddi riskler (kanama, serotonin, kalp ritmi, tansiyon düşmesi vb.) Bugün ve İlaçlar ekranında gösterilir.",
+            "Uyarılar bilgilendirme amaçlıdır; ilacını bırakmadan önce hekimine veya eczacına danış."
+        ), "Medicine interaction warnings", listOf(
+            "Your medicines are compared by active ingredient and drug class (ATC).",
+            "Serious risks (bleeding, serotonin, heart rhythm, low blood pressure etc.) appear on Today and Medicines.",
+            "Warnings are informational; talk to your doctor or pharmacist before stopping a medicine."
+        )),
+        GuideItem("🩺", "Sağlık taramaları (ReMaNS)", listOf(
+            "Erkek kullanıcıda Ben > Sağlık kayıtları > Sağlık taramaları bölümüne doğum yılını gir.",
+            "Yaşına uygun taramalar (tansiyon, kolesterol, şeker, kolon, PSA) listelenir.",
+            "Yaptırınca \"Yaptırdım\" ile tarihini işaretle; zamanı gelince hatırlatılır."
+        ), "Health screenings (ReMaNS)", listOf(
+            "For male users, enter your birth year in Me > Health records > Health screenings.",
+            "Age-appropriate screenings (blood pressure, cholesterol, sugar, colon, PSA) are listed.",
+            "Mark the date with \"Done\"; you're reminded when it's due again."
+        )),
+        GuideItem("📄", "Doktor raporu ve QR", listOf(
+            "Ben > Yedek ve rapor > Doktor raporu: son 3, 6 veya 12 ayı PDF olarak paylaş.",
+            "\"QR ile doktora göster\" ile hekim telefon kamerasıyla özetini okur; internet gerekmez.",
+            "Rapor döngü, ilaçlar, etkileşimler, örüntüler ve tahlilleri içerir."
+        ), "Doctor report and QR", listOf(
+            "Me > Backup and report > Doctor report: share the last 3, 6 or 12 months as a PDF.",
+            "With \"Show doctor via QR\" your doctor reads the summary with a phone camera; no internet needed.",
+            "The report includes cycle, medicines, interactions, patterns and lab results."
         ))
     )
 }

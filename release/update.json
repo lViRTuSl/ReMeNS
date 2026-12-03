@@ -1,7 +1,7 @@
 {
-  "versionCode": 11,
-  "versionName": "3.0.0",
+  "versionCode": 12,
+  "versionName": "3.0.1",
   "apk": "ReMeNS.apk",
-  "notes": "Gebelik ve menopoz modları, kişisel örüntüler, %80 olasılıklı regl tahmini, sesle kayıt, QR'lı doktor raporu, reçete/eczane hatırlatmaları, kilit ekranında hızlı ilaç işaretleme ve tam ekran alarm, 2 yeni küçük widget, uluslararası ilaç kaynağı (RxNorm).",
-  "notesEn": "Pregnancy and menopause modes, personal patterns, 80% period prediction window, voice logging, doctor report with QR, prescription/pharmacy reminders, lock-screen quick dose actions and full-screen alarm, 2 new small widgets, international drug source (RxNorm)."
+  "notes": "Kullanma kılavuzu güncellendi: modlar, gebelik, menopoz, örüntüler, sesle kayıt, ilaç alarmı, eczane, yapay zekâ ile tanıma, etkileşimler, taramalar ve QR rapor.",
+  "notesEn": "User guide updated: modes, pregnancy, menopause, patterns, voice logging, medicine alarm, pharmacy, AI recognition, interactions, screenings and QR report."
 }
